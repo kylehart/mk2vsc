@@ -6,10 +6,11 @@ The area starts right after setting 191 (+0x1d9 device form, +0x1e3 upload form)
     area := u16 length | body[length] | tail
 
 * Bare block (no assistant): length 0, then the 3 trailer bytes ``ff 00 0b`` (free-space counter 2816).
-* GUI-installed ESS: length 704 or 1152 (one per inverter of the pair, by role), then a 72-byte tail.
-  The two bodies differ from each other and are byte-identical across systems except for a single
-  primary/secondary flag byte.  The device pads the body with ``0xff`` runs; the GUI's upload form
-  writes it compact (670 / 1102).
+* ESS: one record per block.  On the split-phase pairs of Systems A to D the length is 704 or 1152 (one
+  per inverter, by role), then a 72-byte tail, and the bodies are byte-identical across those systems
+  except for a single primary/secondary flag byte; the GUI's upload form writes them compact (670 / 1102).
+  Other systems carry other lengths and bodies (1088 on a single unit; 1152 + 704 + 704 on one three-phase
+  system; 934, 168 and 53 on another, with an 18-byte tail); docs/ASSISTANTS.md section 2.
 * Container: length 6, body ``a7 fe 00 00 57 01`` (two files from an older tool build).
 * Stub: length 64, the same signature + ``0xff`` filler.  VEConfigure wrote this on both inverters after
   it accepted one of our transplanted files and discarded the payload; its presence in a download is the

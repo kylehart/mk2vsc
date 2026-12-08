@@ -118,3 +118,14 @@ def test_nominal_voltage_refuses_an_unrecognised_range():
     odd[2] = SettingInfo(2, -100, 0, 3300, 3000, 3600)   # 30 V: no Victron nominal
     with pytest.raises(ValueError):
         nominal_voltage(odd)
+
+
+def test_setting_46_offset_follows_the_unit_voltage(good_files, manifest):
+    """docs/FORMAT.md 2: setting 46 has offset +100 on the 120 V units of Systems A to D and I, +200 on the 230 V
+    units of Systems E to H."""
+    system = {e["file"]: e["system"] for e in manifest["entries"]}
+    seen = {}
+    for name, data in good_files.items():
+        seen.setdefault(system[name], set()).add(schema_of(RvmsFile.parse(data))[46].offset)
+    seen.pop("extra", None)
+    assert seen == {**{s: {100} for s in "ABCDI"}, **{s: {200} for s in "EFGH"}}

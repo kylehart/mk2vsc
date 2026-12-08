@@ -14,7 +14,7 @@ Sections seen, in this order in every corpus file (a file from another system ca
 ``BareSettingInfo`` after its first block; ``schema.schema_of``)::
 
     Mk2vscInfo       payload: u32 (=1) | u16 len | "1.33"          -- format/tool version
-    BareSettingInfo  payload: 4001 bytes (0xfa1), byte-identical across every file we hold (a template/schema)
+    BareSettingInfo  payload: 4001 bytes (0xfa1) on Systems A to D, one per firmware (a template/schema)
     BareSettingData  one per inverter in the VE.Bus system (our systems are pairs -> two sections)
 
 Checking aid: the first word of a ``BareSettingData`` section, read from its length prefix, is

@@ -44,10 +44,10 @@ def test_blocks_in_one_file_have_distinct_serials_and_slots(good_files, manifest
         assert len({u.slot for u in blocks}) == len(blocks), f"{name}: slot bytes (+0x35,+0x37) must differ between units"
 
 
-def test_assistant_flag_values(good_files):
-    seen = collections.Counter(u.assistant_flag for _, u in _units(good_files))
+def test_assistant_flag_values(home_files):
+    seen = collections.Counter(u.assistant_flag for _, u in _units(home_files))
     assert set(seen) <= {0xF4, 0xF5, 0xE4, 0xE5}, seen
-    for name, u in _units(good_files):
+    for name, u in _units(home_files):
         # low nibble encodes the slot: x4 pairs with slot (00,00), x5 with (86,01)
         assert (u.assistant_flag & 0x0F) == (4 if u.slot == (0, 0) else 5), (name, u.slot, u.assistant_flag)
 
@@ -75,6 +75,16 @@ def test_upload_form_shift_puts_settings_at_0x63(good_files):
 def test_systems_a_to_d_are_120_v_inverters(home_files):
     for name, u in _units(home_files):
         assert u.setting(5) == 120, name
+
+
+def test_contributed_systems_output_voltage(good_files):
+    """230 V on Systems E to H, 120 V on the System I Quattro (docs/FORMAT.md 6)."""
+    for name, u in _units(good_files):
+        system = name.split("/")[0]
+        if system in ("system_e", "system_f", "system_g", "system_h"):
+            assert u.setting(5) == 230, name
+        elif system == "system_i":
+            assert u.setting(5) == 120, name
 
 
 def test_save_timestamp_is_a_plausible_unix_time(good_files):
@@ -105,10 +115,10 @@ def test_systems_a_to_d_settings_decode_to_their_installed_values(home_files):
         assert u.setting(88) == 5200, name
 
 
-def test_grid_code_flag_tracks_gui_authored_ess(good_files, manifest):
+def test_grid_code_flag_tracks_gui_authored_ess(home_files, manifest):
     """Setting 81 is 0 on every bare download and 1 on every block whose assistant was installed via the GUI."""
     by_file = {e["file"]: e for e in manifest["entries"]}
-    for name, u in _units(good_files):
+    for name, u in _units(home_files):
         e = by_file[name]
         if e["state"] == "bare" and e["origin"] == "download":
             assert u.setting(81) == 0, name
@@ -122,8 +132,8 @@ def test_retracted_vs_soc_field_is_the_high_byte_of_setting_88(good_files):
             assert u.raw[u.setting_offset(88) + 1] == 0x14 == 20
 
 
-def test_settings_region_129_to_189_is_unprogrammed_on_bare_blocks(good_files):
-    for name, u in _units(good_files):
+def test_settings_region_129_to_189_is_unprogrammed_on_bare_blocks(home_files):
+    for name, u in _units(home_files):
         if not u.has_assistant_flag:
             assert all(v == 0xFFFF for v in u.settings()[129:190]), name   # 190/191 may hold grid-code residuals
 
@@ -183,3 +193,44 @@ def test_grid_code_checker_words_agree_on_gui_authored_ess_downloads(good_files,
             seen["graft_unequal"] += u.setting(128) != u.setting(191)
     assert seen["gui"] >= 10 and seen["graft"] >= 10, seen
     assert seen["graft_unequal"] >= 10, seen   # every graft file has at least one inverter with 128 != 191
+
+
+def _system_of(manifest):
+    return {e["file"]: e["system"] for e in manifest["entries"]}
+
+
+def test_phase_bytes_unit_indexes_and_flags_of_the_contributed_systems(good_files, manifest):
+    """docs/FORMAT.md 3.1.1, the table of Systems E to I: (+0x35, +0x37, +0x36) of each block, in unit-index order,
+    on every file of each system."""
+    system = _system_of(manifest)
+    seen = collections.defaultdict(set)
+    for name, data in good_files.items():
+        if system[name] in ("E", "F", "G", "H", "I"):
+            us = sorted(unit_blocks(RvmsFile.parse(data)), key=lambda u: u.unit_index)
+            seen[system[name]].add(tuple((u.phase_byte, u.unit_index, u.assistant_flag) for u in us))
+
+    def pair(phase, flag):
+        return (0x00, 0, flag), (phase, 1, flag + 1)
+
+    assert dict(seen) == {
+        "E": {pair(0x04, 0xE4), pair(0x08, 0xE4), pair(0x04, 0xF4)},
+        "F": {((0x00, 0, 0xE0),)},
+        "G": {((0x00, 0, 0xE8), (0x04, 1, 0xE9), (0x08, 2, 0xEA))},
+        "H": {tuple((4 * (i % 3), i, 0xE8 + i % 3) for i in range(6))},
+        "I": {pair(0xC6, 0x54)},
+    }
+
+
+def test_settings_1_and_49_per_system(good_files, manifest):
+    """docs/FIELDS.md, the observed values of settings 1 and 49; docs/FORMAT.md 7 (setting 49 on the Quattro)."""
+    system = _system_of(manifest)
+    s1 = collections.defaultdict(set)
+    for name, data in good_files.items():
+        if system[name] == "extra":
+            continue
+        for u in unit_blocks(RvmsFile.parse(data)):
+            assert u.setting(49) == (130 if system[name] == "I" else 0), (name, u.serial, u.setting(49))
+            s1[system[name]].add(u.setting(1))
+    assert all(s1[s] == {0x4DFE} for s in "ABCDFG"), dict(s1)
+    assert s1["H"] == s1["I"] == {0x5DFE}
+    assert 0xCDFE in s1["E"] and len(s1["E"]) == 6

@@ -24,4 +24,8 @@ def test_history_finds_the_documented_system_a_changes():
 def test_history_groups_systems_by_serial_set():
     paths = sorted(glob.glob(os.path.join(FIXTURES, "*", "*_download_*.rvms")))
     snaps, _ = load_snapshots(paths)
-    assert len({s.serials for s in snaps}) == 4
+    by_dir = {}
+    for s in snaps:
+        by_dir.setdefault(os.path.basename(os.path.dirname(s.path)), set()).add(s.serials)
+    assert len(by_dir) >= 4 and all(len(v) == 1 for v in by_dir.values()), by_dir
+    assert len({s.serials for s in snaps}) == len(by_dir)

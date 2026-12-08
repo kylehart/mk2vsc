@@ -201,8 +201,8 @@ skips the file with the reason; `validate` still reports the container and check
 The class is `mk2vsc.SectionTooShort`, a `RvmsParseError`.
 
 Device state: nothing written; mk2vsc only read the file. What it means: the file is probably from a
-firmware, product or tool build outside the corpus (every file we hold is a 48 V MultiPlus pair on firmware
-2729560 with a 4001-byte schema). What to do: run `mk2vsc validate` on it, then open a "fixture wanted"
+firmware, product or tool build outside the corpus (every readable download we hold carries the 192-record schema
+in a payload of 2209 to 4001 bytes; docs/FIXTURES.md lists the firmware). What to do: run `mk2vsc validate` on it, then open a "fixture wanted"
 issue with the message and the `validate` output; if you can share the file, it names the layout for
 everyone (CONTRIBUTING.md, "Files from hardware we do not have"). Confidence: the layout is Observed on
 our corpus only; other layouts are Unknown (docs/FORMAT.md section 6).

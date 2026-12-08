@@ -14,9 +14,9 @@ def test_settings_array_has_192_entries_and_the_area_starts_after_191(good_files
             assert len(u.settings()) == 192
 
 
-def test_grid_code_words_take_only_the_observed_values(good_files):
+def test_grid_code_words_take_only_the_observed_values(home_files):
     seen = collections.Counter()
-    for name, data in good_files.items():
+    for name, data in home_files.items():
         for u in unit_blocks(RvmsFile.parse(data)):
             w = grid_code_words(u)
             assert w["w190"] in (0xFFFF, 0xFFF5), (name, u.serial, w)
@@ -71,12 +71,12 @@ OUR_BIT11_GRAFTS = {   # bit 11 set with a fixed curve: authored by our graft to
 }
 
 
-def test_flags0_bit11_tracks_the_charge_curve_on_every_authored_block(good_files):
+def test_flags0_bit11_tracks_the_charge_curve_on_every_authored_block(home_files):
     """Victron names setting 0 bit 11 EnableReducedFloat (storage mode); xcellsior reads it as adaptive charge.
     On every GUI- or device-authored block bit 11 is set exactly when charge_characteristic = 3, so the corpus
     cannot separate the two readings. The only exceptions are three blocks our own grafts produced."""
     both = collections.Counter()
-    for name, data in good_files.items():
+    for name, data in home_files.items():
         if name in OUR_BIT11_GRAFTS:
             continue
         for u in unit_blocks(RvmsFile.parse(data)):
@@ -90,10 +90,11 @@ def test_setting_17_is_the_relay_mode_default_on_every_block(good_files):
             assert u.setting(17) == 6400 and u.setting(18) == 4700
 
 
-def test_gui_ess_record_lengths_unchanged_under_the_new_model(good_files, manifest):
+def test_gui_ess_record_lengths_unchanged_under_the_new_model(home_files, manifest):
+    """Systems A to D; other systems carry other record lengths (tests/test_assistants.py)."""
     by_file = {e["file"]: e for e in manifest["entries"]}
     lengths = collections.Counter()
-    for name, data in good_files.items():
+    for name, data in home_files.items():
         e = by_file[name]
         if e["origin"] != "download" or e["state"] != "ess":
             continue

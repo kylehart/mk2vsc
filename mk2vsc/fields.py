@@ -152,7 +152,8 @@ FIELDS: List[Field] = [
        f"{MK2} 7.3.13.3 flag table (bits 0-15).", "0x81f4 (most), 0x89f4, 0x89b4, 0x817c, 0x81b4", "mk2", bits=FLAGS0_BITS),
     _f(1, "flags1", "Flags1", 1, "bitmask", HIGH,
        "Bit register: Virtual Switch relay-mode alarm conditions (bits 0-10) and general options (bits 11-15).",
-       f"{MK2} flag table (bits 16-31).", "0x4dfe on every device-form block", "mk2", bits=FLAGS1_BITS),
+       f"{MK2} flag table (bits 16-31).", "0x4dfe on Systems A to D, F and G; 0x5dfe on H and I; 0xcdfe on E's downloads, four other values along E's "
+       "toggle chain", "mk2", bits=FLAGS1_BITS),
     _f(2, "absorption_V", "UBatAbsorption", 100, "V", CONFIRMED,
        "Charger absorption voltage. With a CAN-bus BMS and DVCC active the BMS charge-voltage limit overrides it.",
        f"Written by us on four systems via Remote VEConfigure and read back; {MK2}: UBatAbsorption; schema 48.00 to 64.00 V.",
@@ -232,7 +233,7 @@ FIELDS: List[Field] = [
     _f(48, "assist_current_boost_factor", "Assist current boost factor", 16, "", HIGH,
        "PowerAssist boost factor: raw / 16 (32 = 2.0; schema 0.25 to 3.5).", f"{MK2}; {SCH}: scale -16.", "32", "mk2"),
     _f(49, "ac2_input_limit_A", "IMainsLimit (AC2)", 10, "A", HIGH, "AC input 2 current limit (Quattro).",
-       f"{MK2}; schema unused on this MultiPlus.", "0", "mk2"),
+       f"{MK2}; in the corpus, set only on the System I Quattro.", "130 on System I, 0 on every other block", "mk2"),
     _f(50, "aes_low_current_limit_A", "Low current limit for switching to AES", 100, "A", HIGH,
        "AC load current below which the inverter enters AES (search/low-power mode). VEConfigure shows watts; the conversion from the stored amps is not established here.", f"{MK2}; schema /100, 0.21 to 2.55 A, default 0.60.", "60", "mk2"),
     _f(51, "aes_current_hysteresis_A", "Hysteresis on AES current limit", 100, "A", HIGH,

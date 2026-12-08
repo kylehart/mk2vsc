@@ -1,6 +1,6 @@
 {
- "generated": "2026-09-11",
- "count": 95,
+ "generated": "2026-12-08",
+ "count": 132,
  "entries": [
   {
    "file": "system_a/system_a_2026-06-18_experiment_bare_deviceform_1.rvms",
@@ -2209,7 +2209,905 @@
     }
    ],
    "notes": "synthetic from system_a: as _1 with six clones (serials HQ0000A0003..8, two per phase, unit index 0..5), the six-unit three-phase shape. tools/gen_synthetic_fixtures.py regenerates it."
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_download_ess_deviceform_1.rvms",
+   "sha256": "8391e2b828630aef7bd4ed86a1ebac0524dac1b05b762ad53894ec370f3347e6",
+   "size": 7018,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "download",
+   "state": "ess",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 1257,
+     "flag": "e5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 1703,
+     "flag": "e4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/device-form/two_phase_240.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_1.rvms",
+   "sha256": "362a0793e800f383e0bfc9feb041a7f1ea54ec85537d27b5c14b08c1bcddabf1",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/00_baseline.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_10.rvms",
+   "sha256": "c909ae7704dbbe07ff1dd280df67e6738f406fc78a95e711273f49cd26eac424",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/09_gridcode_other_and_stop_charger_below_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_11.rvms",
+   "sha256": "a8a2b89dbd7a95dd9ca08924aae88b82a1fdfcc508c419a1a096c81c227070b3",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/10_ups_function_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_12.rvms",
+   "sha256": "f97dce664859d9a997c9e4601d2601946c776c18998087b42282b752a1110574",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/11_wide_input_frequency_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_13.rvms",
+   "sha256": "0279e82b692ce4da6d0f1793b60d6fd78aa93fab5de60b890b8ae9dc52b90c47",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/12_charger_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_14.rvms",
+   "sha256": "ea1f7104a3e8ab69f09b786d11456390ae7f9d4bf280dce0309843155b79dd4f",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/13_charger_on_weak_ac_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_15.rvms",
+   "sha256": "e9034b400ba97feaee772559856b17a292ba5731899ae152bc49f59470bc15e8",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/14_stop_after_excessive_bulk_on_forces_battery_monitor_weak_ac_on.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_16.rvms",
+   "sha256": "3f5bb70deebb2f3c52736d0a008e3229fb4cc6bc345336f97000651a91aba7db",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/15_weak_ac_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_17.rvms",
+   "sha256": "dfcfc7567eebc8d8ad81ad2c61317ca3ac4ba9cfe240f4b3a6b16925b1ebcbda",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/16_stop_after_excessive_bulk_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_18.rvms",
+   "sha256": "af4ecca6e6d1d952d7972eb90f76a86a348d2209eb16af753c0860b65a4360f2",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/17_disable_vsense_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_19.rvms",
+   "sha256": "54481edaf7f2f267590ac86cef8b421d539b89903d61fe99cc14e2f574672d4c",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/18_lithium_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_2.rvms",
+   "sha256": "ede4326f5bc0b3036e75126a6f3219c43c09877d3de4b73cbd4fb048fd0a8244",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/01_aes_type_search_mode.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_20.rvms",
+   "sha256": "fbe10e6a84681996234f5ce0def8a9b5c90e9ab94caa9f9108a1bdee84931ae2",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/19_storage_mode_on_adaptive.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_21.rvms",
+   "sha256": "5c260032623e945d90ad0455746d9f01dcc8ca6e54912889bc730e5f020cb498",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/20_equalization_on_adaptive_batterysafe.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_22.rvms",
+   "sha256": "774e1eb6631bb5e9b49dd7422ea658a91a6ced24bb53122b369b1aea67bb9d48",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/21_vebus_bms_on.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_23.rvms",
+   "sha256": "248ac27b2796ebfacb179498e588aed286a350d098fe083bf962a5ffd95bbd90",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/22_prioritize_other_sources_on.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_24.rvms",
+   "sha256": "cff0f450dc9552f2a75ef343d36c3286e1a1b67527d053cca942470d339ea4f0",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/23_gridcode_other_lom_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_25.rvms",
+   "sha256": "0a1b24ef63870e3801f8a78624307f9aa8a31f37d3744fb45072e74a355fb0f1",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/24_gridcode_en50549_lom_b.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_26.rvms",
+   "sha256": "a33bb3f4b91671cda205a7d18e99ed4259569b547f3df2a6b88b26d4b739d761",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/25_gridcode_en50549_lom_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_27.rvms",
+   "sha256": "dc1a6c4ad41bc1cf16e59fbd2849064d1756bbcf48947ff896acce0a2f81a38e",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/30_l1_reset_to_defaults.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_28.rvms",
+   "sha256": "1a3a926e3869a1c4f3980c62d222c1767b330f110e1e811ea59f926e434fa459",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/31_ground_relay_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_3.rvms",
+   "sha256": "957755f927d2a27e5dd57a1be225bcbf4ec48df74a70476b3103e037cc0a0127",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/02_powerassist_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_4.rvms",
+   "sha256": "db98fb88b82cfeea1e3b376f09c6a5dd082211b4f96df7ce9d39e93af8d0bb8c",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/03_shutdown_on_soc_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_5.rvms",
+   "sha256": "ec62273ee0ba864341ad246ea3c85862287ae2edad06882132515c1a1c34c6a4",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/04_enable_aes_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_6.rvms",
+   "sha256": "0dd8b33a8cd49615dec3059b306ea10b0d3b35dc40d7f0b8754c44b2edd699af",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/05_do_not_restart_after_short_circuit_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_7.rvms",
+   "sha256": "a623290772d5953e381dbe5215b73e849e7a447a3ef91e4df53f996cb3af7235",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/06_battery_monitor_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_8.rvms",
+   "sha256": "8614a8a552a3c466ecd9531221067939290a66454718d7bf41b4232ac03aa11e",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/07_dynamic_current_limiter_on.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-08-14_gui-export_bare_uploadform_9.rvms",
+   "sha256": "79efca20ce8438cbe0d11fd82ada44017060c9e1ab2ec85e0d68b6d1a1af6ac5",
+   "size": 5050,
+   "system": "E",
+   "date": "2026-08-14",
+   "origin": "gui-export",
+   "state": "bare",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 494,
+     "flag": "f5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 498,
+     "flag": "f4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/08_overruled_by_remote_off.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_e/system_e_2026-11-17_download_ess_deviceform_1.rvms",
+   "sha256": "e7f7772457637ec2cfc71faf1a49f6bd5473536d8f8e9394b179fcd0da392532",
+   "size": 7018,
+   "system": "E",
+   "date": "2026-11-17",
+   "origin": "download",
+   "state": "ess",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON001",
+     "length": 1257,
+     "flag": "e5"
+    },
+    {
+     "serial": "HQ00ANON002",
+     "length": 1703,
+     "flag": "e4"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/device-form/two_phase_120_device_form.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_f/system_f_2026-11-17_download_ess_deviceform_1.rvsc",
+   "sha256": "214aaf9b4f4a0bd9f21a519e280687eed246327bfd882fcdd3a7a945ab4c1dff",
+   "size": 5728,
+   "system": "F",
+   "date": "2026-11-17",
+   "origin": "download",
+   "state": "ess",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON003",
+     "length": 1639,
+     "flag": "e0"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/device-form/ess_multiplus2_device_form.rvsc",
+   "notes": ""
+  },
+  {
+   "file": "system_f/system_f_2026-11-17_gui-export_ess_uploadform_1.rvsc",
+   "sha256": "f5191e413b80fd3fcd2400db088957163bf3c72bf7384c2e1dc13c0ef7c5943d",
+   "size": 5678,
+   "system": "F",
+   "date": "2026-11-17",
+   "origin": "gui-export",
+   "state": "ess",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON003",
+     "length": 1589,
+     "flag": "e0"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/40_ess_gridcode_vde_ar_n_4105.rvsc",
+   "notes": ""
+  },
+  {
+   "file": "system_f/system_f_2026-11-17_gui-export_ess_uploadform_2.rvsc",
+   "sha256": "57c1587ade52465c14b4a379c2b9e16cdc6ccc2ce08afeb4cf3fe73f5e2e73c9",
+   "size": 5678,
+   "system": "F",
+   "date": "2026-11-17",
+   "origin": "gui-export",
+   "state": "ess",
+   "form": "uploadform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON003",
+     "length": 1589,
+     "flag": "e0"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/veconfigure-toggles/41_ess_external_current_sensor_on.rvsc",
+   "notes": ""
+  },
+  {
+   "file": "system_g/system_g_2026-11-18_download_ess_deviceform_1.rvms",
+   "sha256": "ff834c0d6cb67f1569e981554b8c1a14d35f10de68e90f0d3caa1c3b11f42d73",
+   "size": 12332,
+   "system": "G",
+   "date": "2026-11-18",
+   "origin": "download",
+   "state": "ess",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON011",
+     "length": 1705,
+     "flag": "e8"
+    },
+    {
+     "serial": "HQ00ANON010",
+     "length": 1257,
+     "flag": "e9"
+    },
+    {
+     "serial": "HQ00ANON012",
+     "length": 1255,
+     "flag": "ea"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/device-form/three_phase_gridcode_counter_differs.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_h/system_h_2026-07-11_download_ess_deviceform_1.rvms",
+   "sha256": "cf4c20d60ab30333e74fd1d62349cd723d20a4d88b3a732d58487cccb60a3929",
+   "size": 8510,
+   "system": "H",
+   "date": "2026-07-11",
+   "origin": "download",
+   "state": "ess",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON006",
+     "length": 667,
+     "flag": "ea"
+    },
+    {
+     "serial": "HQ00ANON007",
+     "length": 552,
+     "flag": "ea"
+    },
+    {
+     "serial": "HQ00ANON005",
+     "length": 1433,
+     "flag": "e8"
+    },
+    {
+     "serial": "HQ00ANON004",
+     "length": 552,
+     "flag": "e8"
+    },
+    {
+     "serial": "HQ00ANON008",
+     "length": 667,
+     "flag": "e9"
+    },
+    {
+     "serial": "HQ00ANON009",
+     "length": 550,
+     "flag": "e9"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/device-form/three_phase_6_units.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_i/system_i_2026-11-15_download_bare_deviceform_1.rvms",
+   "sha256": "56c8e168a4064e338b748c262b98c5fb2bf3ae96ad7c90494dcd7940c6468d09",
+   "size": 3259,
+   "system": "I",
+   "date": "2026-11-15",
+   "origin": "download",
+   "state": "bare",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON013",
+     "length": 482,
+     "flag": "55"
+    },
+    {
+     "serial": "HQ00ANON014",
+     "length": 480,
+     "flag": "54"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/format-1.30/quattro_split_phase_180_floating_with_return.rvms",
+   "notes": ""
+  },
+  {
+   "file": "system_j/system_j_2026-02-06_download_ess_deviceform_1.rvms",
+   "sha256": "daa3b72bd9fb4884bea9888bbcf275a5465e9e2250b81089adf885ee12f5a3a3",
+   "size": 10076,
+   "system": "J",
+   "date": "2026-02-06",
+   "origin": "download",
+   "state": "ess",
+   "form": "deviceform",
+   "blocks": [
+    {
+     "serial": "HQ00ANON015",
+     "length": 1639,
+     "flag": "e0"
+    },
+    {
+     "serial": "HQ00ANON015",
+     "length": 546,
+     "flag": "e0"
+    }
+   ],
+   "contributed": "mk2vsc-70 samples/concatenated/firmware_update_two_configs.rvms",
+   "notes": ""
   }
  ],
- "serials_note": "Inverter serials are pseudonyms of the same shape as real ones (HQ0000<system><unit>); every other byte is as downloaded."
+ "serials_note": "Inverter serials are pseudonyms of the same shape as real ones: HQ0000<system><unit> on Systems A to D, where every other byte is as downloaded; HQ00ANONnnn on the files contributed in mk2vsc-70 (systems E to J), replaced by the contributor with the section checksums recomputed, and those files are byte for byte the public attachments."
 }

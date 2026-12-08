@@ -87,3 +87,17 @@ def test_the_upload_form_with_the_shorter_header_is_refused():
 def test_the_assistant_transforms_keep_to_the_corpus_header():
     with pytest.raises(AssistantRefused, match="two bytes shorter"):
         remove_assistant(shorten(_read(ESS)), timestamp=1_788_000_000)
+
+
+def test_system_i_settings_array_is_where_its_schema_fits(good_files):
+    """docs/FORMAT.md 3.1: on both System I blocks the array at +0x57 scores 136 of 136, and no other offset from
+    +0x53 to +0x63 scores above 110."""
+    from mk2vsc import align
+    from mk2vsc.schema import schema_of
+    f = RvmsFile.parse(good_files["system_i/system_i_2026-11-15_download_bare_deviceform_1.rvms"])
+    schema, units = schema_of(f), unit_blocks(f)
+    assert len(units) == 2
+    for u in units:
+        scores = {o: align.score(u.raw, o, schema) for o in range(0x53, 0x64)}
+        assert scores[0x57] == (136, 136), u.serial
+        assert max(hit for o, (hit, _) in scores.items() if o != 0x57) == 110, u.serial

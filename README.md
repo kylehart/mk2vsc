@@ -33,8 +33,9 @@ built to do that, together with everything we learned about the file along the w
   * edits settings in place, self-verifies that nothing else changed, and never changes file length,
   * qualifies a file against the values you intended before you upload and after you re-download,
   * mines a library of archived downloads into a dated, per-inverter change log (`mk2vsc history`).
-* A corpus of 92 real device files with a manifest, three synthetic single-unit and three-phase files built
-  from them, and a test suite that checks every documented claim against the corpus (682 tests).
+* A corpus of 129 real configuration files with a manifest (92 from our own four systems, 37 contributed from
+  six others), three synthetic single-unit and three-phase files, and a test suite that checks every
+  documented claim against the corpus (948 tests).
 * A written account of the format as we understand it, and of what we do not understand.
 
 ## What this is not
@@ -50,8 +51,8 @@ built to do that, together with everything we learned about the file along the w
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Section grammar and integrity checksum | Proven | Validates on every section of all 92 fixture files (115 counting archive duplicates); edited files accepted by the device on 4 systems |
-| Settings array = VE.Bus setting IDs at +0x59 + 2n | High | Reference IDs reproduce 120 V output, 50.0 A limit, 95 %/98 % SoC, grid-code flag on all 178 blocks of the 89 well-formed fixtures |
+| Section grammar and integrity checksum | Proven | Validates on every section of the 125 well-formed fixture files (and of each part of the refused firmware-update download); edited files accepted by the device on 4 systems |
+| Settings array = VE.Bus setting IDs at +0x59 + 2n | High | Reference IDs reproduce 120 V output, 50.0 A limit, 95 %/98 % SoC on all 178 blocks of Systems A to D; setting 5 lies inside its schema range on all 252 blocks of the 125 well-formed fixtures |
 | Field table (192 entries) | Partial | every ID carries VEConfigure's identifier; 94 settings and bits placed on VEConfigure's tabs (`mk2vsc fields --by-tab`); decode confidence 4 CONFIRMED, 68 HIGH, 9 MEDIUM, 12 LOW, 99 UNKNOWN (reserved and grid-code slots) |
 | Guarded writer (`mk2vsc edit`) | Proven live | Absorption, float and Virtual Switch thresholds written and read back on 4 systems, July to August 2026 |
 | By-serial diff (`mk2vsc diff`) | Proven | Consecutive downloads, including a pair whose blocks swapped position, classify as bookkeeping only |
@@ -74,7 +75,7 @@ Or from source, with the fixture corpus and tests:
 ```
 git clone https://github.com/kylehart/mk2vsc.git && cd mk2vsc
 python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
-.venv/bin/pytest          # 682 tests against the fixture corpus
+.venv/bin/pytest          # 948 tests against the fixture corpus
 ```
 
 ## Quickstart: one download, one change
@@ -234,7 +235,7 @@ tool with it.
   (docs/ERRORS.md); every file seen so far carries the 192-record schema.
 * About two thirds of the settings array is unnamed or named with low confidence. docs/FIELDS.md
   lists what each value looks like even where we cannot say what it does.
-* The assistant record bodies, the 4001-byte BareSettingInfo section and parts of the block header
+* The assistant record bodies, the bytes after the schema records in BareSettingInfo and parts of the block header
   are not understood. docs/FORMAT.md keeps an explicit Observed / Inferred / Unknown list.
 * Installing an assistant on a system that never had one has not been done by file. Removal and
   reinstall from the system's own earlier download have (docs/ASSISTANTS.md section 8).

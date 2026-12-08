@@ -11,15 +11,35 @@ import struct
 import pytest
 
 from mk2vsc.schema import firmware_of_schema
-from mk2vsc.sections import RvmsFile, RvmsParseError, sum32_le, MAGIC, SECTION_MK2, SECTION_INFO, SECTION_DATA, scan_unit_blocks
+from mk2vsc.sections import (RvmsFile, RvmsParseError, ConcatenatedConfigurations, sum32_le, MAGIC, SECTION_MK2, SECTION_INFO,
+                             SECTION_DATA, scan_unit_blocks)
 
 
 def test_every_good_file_parses_and_validates(good_path):
+    """docs/FORMAT.md 1: Mk2vscInfo, BareSettingInfo, then the blocks; one file (System G) carries a second
+    BareSettingInfo after its first block."""
     f = RvmsFile.load(good_path)
-    assert [s.name for s in f.sections][:2] == [SECTION_MK2, SECTION_INFO]
-    assert all(s.name == SECTION_DATA for s in f.sections[2:])
+    assert [s.name for s in f.sections][:3] == [SECTION_MK2, SECTION_INFO, SECTION_DATA]
+    assert all(s.name in (SECTION_DATA, SECTION_INFO) for s in f.sections[3:])
     assert f.unit_sections, "at least one inverter block"
     assert f.all_checksums_ok, f.checksum_report()
+
+
+def test_one_file_carries_a_second_schema_with_identical_records(good_files):
+    """docs/FORMAT.md 1, mk2vsc-72: the System G download, and no other file."""
+    from mk2vsc.schema import parse_schema, schema_payloads
+    two = {}
+    for name, data in good_files.items():
+        f = RvmsFile.parse(data)
+        payloads = schema_payloads(f)
+        if len(payloads) > 1:
+            two[name] = ([s.name.decode() for s in f.sections], [firmware_of_schema(p) for p in payloads],
+                         [parse_schema(p) for p in payloads])
+    assert sorted(two) == ["system_g/system_g_2026-11-18_download_ess_deviceform_1.rvms"]
+    order, firmwares, schemas = two.popitem()[1]
+    assert order == ["Mk2vscInfo", "BareSettingInfo", "BareSettingData", "BareSettingInfo", "BareSettingData",
+                     "BareSettingData"]
+    assert firmwares == [2698570, 2623570] and schemas[0] == schemas[1]
 
 
 def test_systems_a_to_d_are_two_inverter_pairs(home_files):
@@ -90,6 +110,27 @@ def test_known_bad_files_are_detected(bad_path):
     assert not f.all_checksums_ok, "a KNOWN_BAD file parsed AND validated -- update KNOWN_BAD or investigate"
 
 
+def test_refused_files_are_refused_by_name(refused_path):
+    import mk2vsc.sections as sections
+    from tests.conftest import REFUSED, rel
+    with pytest.raises(getattr(sections, REFUSED[rel(refused_path)])):
+        RvmsFile.parse(open(refused_path, "rb").read())
+
+
+def test_each_part_of_the_firmware_update_download_is_a_complete_file(refused_path):
+    """docs/FORMAT.md 1: the configurations sit one after the other, each with section pointers counted from the
+    start of its own part, so each part, cut at its header, parses and validates on its own."""
+    data = open(refused_path, "rb").read()
+    with pytest.raises(ConcatenatedConfigurations) as ei:
+        RvmsFile.parse(data)
+    starts = ei.value.starts + (len(data),)
+    assert len(starts) == 3
+    for a, b in zip(starts, starts[1:]):
+        part = RvmsFile.parse(data[a:b])
+        assert part.all_checksums_ok and part.to_bytes() == data[a:b]
+        assert [s.name for s in part.sections] == [b"Mk2vscInfo", b"BareSettingInfo", b"BareSettingData"]
+
+
 def test_forensic_scan_agrees_with_parser(good_path):
     data = open(good_path, "rb").read()
     f = RvmsFile.parse(data)
@@ -107,3 +148,13 @@ def test_parse_rejects_garbage():
 def test_sum32_partial_word_padding():
     assert sum32_le(b"\x01\x00\x00\x00\x02") == 3
     assert sum32_le(b"\xff\xff\xff\xff\x01\x00\x00\x00") == 0  # wraps mod 2**32
+
+
+def test_format_version_is_1_33_on_every_system_but_i(good_files, manifest):
+    """docs/FORMAT.md 1: Mk2vscInfo reads "1.30" on System I and "1.33" on every other readable download."""
+    system = {e["file"]: e["system"] for e in manifest["entries"]}
+    seen = collections.defaultdict(set)
+    for name, data in good_files.items():
+        seen[system[name]].add(RvmsFile.parse(data).section(SECTION_MK2).payload[6:10])
+    seen.pop("extra", None)
+    assert dict(seen) == {**{s: {b"1.33"} for s in "ABCDEFGH"}, "I": {b"1.30"}}

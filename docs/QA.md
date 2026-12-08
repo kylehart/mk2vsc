@@ -24,11 +24,11 @@ the second.
 | file | what it proves |
 |---|---|
 | `tests/test_sections.py` | Every good fixture parses, every section checksum validates, the pointer chain is contiguous and ends at EOF, parse then serialize is byte-exact, rebuilding pointers and checksums from payloads reproduces the input byte-for-byte, the historical formula (`sum32(block[2:]) + 0x6142000F`) equals the plain word sum, `Mk2vscInfo` has the same shape in every file, `BareSettingInfo` is one template per firmware (Systems A to D: one format version, one schema), and the three deliberately broken files are detected. |
-| `tests/test_claims.py` | Every checkable claim in docs/FIELDS.md and `mk2vsc/units.py`, checked on all 178 inverter blocks of the 89 well-formed fixtures: serial position, firmware word (a seven-digit number; 2729560 on Systems A to D), slot bytes, assistant-flag encoding, the +10 upload-form shift (setting 5 lies inside its own schema range on every block under the offset model; 120 V on Systems A to D), timestamps are plausible unix times, CONFIRMED/HIGH fields decode to the values installed on Systems A to D, grid-code flag tracks GUI-authored installs, the retracted SOC field is the high byte of setting 88, region 128 to 189 is unprogrammed on bare blocks, and the field table itself is internally consistent (every CONFIRMED/HIGH entry states evidence). |
+| `tests/test_claims.py` | Every checkable claim in docs/FIELDS.md and `mk2vsc/units.py`, checked on all 252 inverter blocks of the 125 well-formed fixtures: serial position, firmware word (a seven-digit number; 2729560 on Systems A to D), slot bytes, assistant-flag encoding, the +10 upload-form shift (setting 5 lies inside its own schema range on every block under the offset model; 120 V on Systems A to D), timestamps are plausible unix times, CONFIRMED/HIGH fields decode to the values installed on Systems A to D, grid-code flag tracks GUI-authored installs, the retracted SOC field is the high byte of setting 88, region 128 to 189 is unprogrammed on bare blocks, and the field table itself is internally consistent (every CONFIRMED/HIGH entry states evidence). |
 | `tests/test_writer.py` | Edit then revert reproduces the original file byte-for-byte; an edit to all inverters changes only the intended bytes plus checksums; edits on ESS blocks leave the assistant area untouched; unverified fields, flag registers, unknown serials, out-of-range values, upload-form input and corrupt input are refused; the archived prepared files from the 2026-07-20 charge-profile corrections are reproduced exactly from their baselines. |
 | `tests/test_diff.py` | Two real consecutive downloads differ only in bookkeeping; the pair whose blocks swapped file position is invisible when compared by serial while a positional diff shows dozens of differences; a stub download is reported as a content change; a GUI export and the device's re-download of it agree on every setting. |
 | `tests/test_qualify.py` | Inverter disagreement fails; intended values pass on the corrected file and fail on the mismatched one; wrong-system serials fail; the stub fails; the rollback file that caused the month-long regression is caught. |
-| `tests/test_assistants.py` | Bare blocks have the empty header and the free-space counter relation holds; GUI-installed ESS has exactly one 704 and one 1152 byte record per system; the 1152 byte body is identical across systems; the stub is detected on all six stub blocks. |
+| `tests/test_assistants.py` | Bare blocks have the empty header and the free-space counter relation holds; every block of every ESS download carries one record; on Systems A to D GUI-installed ESS has exactly one 704 and one 1152 byte record per system and the 1152 byte body is identical across them; the records of Systems E to H as tabulated in docs/ASSISTANTS.md 2; the stub is detected on all six stub blocks. |
 | `tests/test_manifest.py` | Every fixture is in the manifest with a matching sha256 and size, and no two fixtures have the same content. |
 | `tests/test_cli.py` | Exit codes and output of every subcommand. |
 | `tests/test_topologies.py` | The synthetic single-unit and three-phase files (built by `tools/gen_synthetic_fixtures.py`, checked byte for byte against it): one, three and six inverters parse, validate, align and round-trip; the single-unit file is the byte prefix of its source; the phase and unit bytes decode per block and appear in `census`, `show` and the JSON; `diagnose` runs the per-block rules on one unit and reports D2 and E2 as not applicable; the writer edits absorption and float on the single-unit file with only those bytes and the checksum changing, and the revert is byte-exact; the firmware number is the low 24 bits of the word (a corpus block with the high byte set reads 2729560 and `census` says so); the assistant flag is read by its high nibble; `tools/validate_dir.py` prints aggregates and nothing identifying. |
@@ -41,30 +41,36 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-682 tests, under four seconds.
+948 tests, under six seconds.
 
 ## The corpus and its limits
 
-92 unique files (89 well-formed, 178 inverter blocks, plus 3 negative controls), 8 inverters in 4 two-inverter split-phase systems, one
-firmware version (2729560), one format version (1.33), downloads spanning June to September 2026.
+129 unique files (125 well-formed with 252 inverter blocks, 3 negative controls, 1 refused file) from ten systems:
+
+- 92 files from our own Systems A to D: 8 inverters in 4 two-inverter split-phase systems, one firmware version
+  (2729560), one format version (1.33), downloads spanning June to September 2026;
+- 37 files contributed in mk2vsc-70 from Systems E to J: two-phase, single-unit, three-phase (three and six units)
+  and a Quattro split-phase pair, 15 inverters (14 in the readable files), five firmware versions among the readable files,
+  format versions 1.30 and 1.33 (1.32 in the refused firmware-update download),
+  including 30 VEConfigure exports (docs/FIXTURES.md).
 Three files are deliberately broken and listed in `tests/conftest.py` `KNOWN_BAD` with the reason:
 a file with deliberately stale checksums (a negative control for the validator).
 
 What the corpus does not cover, and therefore what the tests cannot promise:
 
-- Other firmware versions. Every block we hold reads 2729560.
-- Quattro (setting 49, AC input 2, is always 0 here).
-- Other VEConfigure or System Configurator versions and other format versions than 1.33.
-- Lead-acid or other charge characteristics; all our systems are lithium with a fixed curve.
+- Uploads to anything but Systems A to D. Every file the device accepted from this toolkit was a split-phase
+  MultiPlus pair on firmware 2729560; the contributed files are read and decoded, never uploaded by us.
+- Firmware versions other than those listed in docs/FIXTURES.md, and format versions other than 1.30 and 1.33
+  (the one 1.32 file is refused as two configurations).
+- One Quattro only, and it is bare.
 - Assistants other than ESS.
-- Single-unit `.rvsc` and three-phase files as device downloads: the repository holds synthetic ones built
-  from our blocks (`fixtures/synthetic/`), which test the code paths, not the devices.
 
 A claim test failing on a file from outside this envelope is the expected way to learn something.
 
 ### Files outside the repository: the aggregate evidence
 
-Files from other people's systems are not committed (docs/donate.md says what we do with a donated file).
+Files from other people's systems are committed when their owner attached them publicly to an issue, pull request or
+discussion (docs/PRACTICES.md); others are not (docs/donate.md says what we do with a donated file).
 They are run through `tools/validate_dir.py`, which prints counts only: no file name, serial, timestamp or
 full firmware number, and through the whole test suite with `MK2VSC_EXTRA_FIXTURES` (CONTRIBUTING.md,
 "Files you may not publish"), whose log names the files and so stays local. The table below is that output for the set held on 2026-09-11: ten files posted
