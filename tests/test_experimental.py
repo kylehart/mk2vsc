@@ -75,6 +75,19 @@ def test_upload_form_transform_without_reference_matches_compaction(good_files):
     assert all(u.settings == [] for u in d.units)
 
 
+def test_compaction_without_reference_does_not_reproduce_the_system_f_record(good_files):
+    """docs/ASSISTANTS.md 8: the heuristic strips 0xff runs of 8 bytes or more. System F's device record is its
+    GUI record plus 6 trailing 0xff (1088 vs 1082 bytes), which the heuristic keeps. The transform refuses System
+    F's shape (a single unit) before it gets here; this test records why that refusal matters."""
+    from mk2vsc.upload_form import _compact_no_reference
+    dev = unit_blocks(RvmsFile.parse(good_files["system_f/system_f_2026-11-17_download_ess_deviceform_1.rvsc"]))[0]
+    gui = unit_blocks(RvmsFile.parse(good_files["system_f/system_f_2026-11-17_gui-export_ess_uploadform_1.rvsc"]))[0]
+    compact = _compact_no_reference(dev.assistant_area)
+    assert compact[:2] == (1088).to_bytes(2, "little") and gui.assistant_area[:2] == (1082).to_bytes(2, "little")
+    with pytest.raises(TransformRefused):
+        to_upload_form(good_files["system_f/system_f_2026-11-17_download_ess_deviceform_1.rvsc"])
+
+
 def test_upload_form_transform_reproduces_the_accepted_system_a_v2(good_files):
     """System A_ESS_UPLOADFORM_v2 was built from Tunnel-18 with the reference compaction and fresh stamps; the
     device accepted it.  Reproduce it with the same stamps."""

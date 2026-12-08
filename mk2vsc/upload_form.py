@@ -28,8 +28,10 @@ and blocks are emitted with the e4-slot block first, because the file's unit wal
   * without a reference the compaction strips 0xff runs of 8 bytes or more from the assistant area and
     stamps ``timestamp`` (default: now) as the export/save times.
 
-Two residual unknowns are documented rather than hidden: what BLOB12 means, and whether the 0xff-run
-heuristic is the GUI's actual rule (it reproduces both records we hold: 1152 -> 1102, 704 -> 670).
+Two residual unknowns are documented rather than hidden: what BLOB12 means, and what the GUI's actual rule is.
+The 0xff-run heuristic reproduces both records of Systems A to D (1152 -> 1102, 704 -> 670) and not System F's
+(1088 -> 1082: the 6 padding bytes it drops are a run shorter than 8), so it is not the GUI's rule; the transform
+takes split-phase pairs only, the shape it reproduces.
 """
 from __future__ import annotations
 
@@ -134,8 +136,8 @@ def _compact_no_reference(area: bytes) -> bytes:
     """Strip padding from each record body and rewrite its length; strip padding from the tail.
 
     Record: ``u16 len | body`` (settings 190/191 precede it and are copied with the settings).  The device
-    pads the body with 0xff runs; the GUI stores it compact with a correspondingly smaller length.  We only
-    hold two records to check this against (1152 -> 1102, 704 -> 670); both reproduce.
+    pads the body with 0xff runs; the GUI stores it compact with a correspondingly smaller length.  It reproduces
+    the two records of Systems A to D (1152 -> 1102, 704 -> 670) and not System F's (1088 -> 1082, a 6-byte run).
     """
     out = bytearray()
     pos = 0
