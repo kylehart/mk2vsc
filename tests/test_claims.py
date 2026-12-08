@@ -6,8 +6,9 @@ the *table* is what needs revising.
 import collections
 import datetime as dt
 
+from mk2vsc.schema import schema_of
 from mk2vsc.sections import RvmsFile
-from mk2vsc.units import unit_blocks, units_by_serial, N_SETTINGS
+from mk2vsc.units import unit_blocks, N_SETTINGS
 from mk2vsc.fields import BY_ID, FIELDS, CONFIRMED, HIGH, UNKNOWN
 
 
@@ -21,21 +22,24 @@ def test_serial_sits_at_0x3a_and_firmware_at_0x1b(good_files):
     for name, u in _units(good_files):
         assert u.raw[0x3A:0x3C] == b"HQ", name
         assert len(u.serial) == 11
-        assert u.firmware_version == 2729560, f"{name}: firmware word differs -- new firmware in corpus?"
-        assert u.firmware_word_high_byte == 0 and u.firmware_word == 2729560, name    # bits 24..31 clear on every corpus block
+        assert 1_000_000 <= u.firmware_version <= 9_999_999, f"{name}: +0x1b low 24 bits are not a seven-digit firmware number"
         assert u.u32(0x13) == 3
 
 
-def test_two_blocks_per_file_have_distinct_serials_and_slots(good_files, manifest):
+def test_systems_a_to_d_run_firmware_2729560(home_files):
+    for name, u in _units(home_files):
+        assert u.firmware_version == 2729560, f"{name}: firmware word differs -- new firmware in corpus?"
+        assert u.firmware_word_high_byte == 0 and u.firmware_word == 2729560, name    # bits 24..31 clear on every block
+
+
+def test_blocks_in_one_file_have_distinct_serials_and_slots(good_files, manifest):
     by_file = {e["file"]: e for e in manifest["entries"]}
     for name, data in good_files.items():
-        f = RvmsFile.parse(data)
         if by_file[name]["origin"] == "prepared":
             continue  # some archived v1 grafts are known-defective (both blocks slot (0,0)); device output never is
-        by = units_by_serial(f)
-        assert len(by) == 2, name
-        slots = {u.slot for u in by.values()}
-        assert len(slots) == 2, f"{name}: slot bytes (+0x35,+0x37) must differ between the pair"
+        blocks = unit_blocks(RvmsFile.parse(data))
+        assert len({u.serial for u in blocks}) == len(blocks), name
+        assert len({u.slot for u in blocks}) == len(blocks), f"{name}: slot bytes (+0x35,+0x37) must differ between units"
 
 
 def test_assistant_flag_values(good_files):
@@ -48,16 +52,25 @@ def test_assistant_flag_values(good_files):
 
 def test_upload_form_shift_puts_settings_at_0x63(good_files):
     n_upload = 0
-    for name, u in _units(good_files):
-        if u.is_upload_form:
-            n_upload += 1
-            assert u.settings_offset == 0x63
-            assert u.raw[0x45:0x51] == bytes.fromhex("010008004a3981804e93d70c"), "constant 12-byte GUI blob prefix"
-        else:
-            assert u.settings_offset == 0x59
-            assert u.raw[0x45:0x4F] == b"\x00" * 10
-        assert u.setting(5) == 120, f"{name}: inverter output voltage not 120 -- offset model wrong for this block"
+    for name, data in good_files.items():
+        f = RvmsFile.parse(data)
+        output_v = schema_of(f)[5]
+        for u in unit_blocks(f):
+            if u.is_upload_form:
+                n_upload += 1
+                assert u.settings_offset == 0x63
+                assert u.raw[0x45:0x51] == bytes.fromhex("010008004a3981804e93d70c"), "constant 12-byte GUI blob prefix"
+            else:
+                assert u.settings_offset == 0x59
+                assert u.raw[0x45:0x4F] == b"\x00" * 10
+            assert output_v.in_range(u.setting(5)), \
+                f"{name}: inverter output voltage {u.setting(5)} outside its schema range -- offset model wrong for this block"
     assert n_upload >= 4, "corpus should contain upload-form blocks (GUI exports)"
+
+
+def test_systems_a_to_d_are_120_v_inverters(home_files):
+    for name, u in _units(home_files):
+        assert u.setting(5) == 120, name
 
 
 def test_save_timestamp_is_a_plausible_unix_time(good_files):
@@ -67,8 +80,9 @@ def test_save_timestamp_is_a_plausible_unix_time(good_files):
         assert t is not None and lo <= t <= hi, (name, u.save_timestamp)
 
 
-def test_confirmed_and_high_fields_decode_to_sensible_values(good_files):
-    for name, u in _units(good_files):
+def test_systems_a_to_d_settings_decode_to_their_installed_values(home_files):
+    """The values the installer of Systems A to D chose (48 V lithium banks, 120 V pairs)."""
+    for name, u in _units(home_files):
         if u.assistant_area[:4] == b"\x40\x00\xa7\xfe" or u.setting(2) == 0:
             continue  # stub-installed blocks carry zeroed settings; recorded, not sensible
         abs_v, flt_v = u.setting(2) / 100, u.setting(3) / 100
@@ -127,15 +141,15 @@ def test_word_0x0180_precedes_the_settings_array(good_files):
         assert u.u16(u.settings_offset - 2) == 0x0180, name
 
 
-def test_virtual_switch_load_thresholds_are_current_in_centiamps(good_files):
+def test_virtual_switch_load_thresholds_are_current_in_centiamps(home_files):
     """The VEConfigure tab showed 1000 W / 750 W on a 120 V inverter; the same-period download holds 833 / 625,
-    i.e. 8.33 A / 6.25 A.  Every block's values decode to a plausible AC current."""
-    june = [u for name, u in _units(good_files) if name.startswith("system_b/system_b_2026-06-0")]
+    i.e. 8.33 A / 6.25 A.  Every block of Systems A to D decodes to a plausible AC current."""
+    june = [u for name, u in _units(home_files) if name.startswith("system_b/system_b_2026-06-0")]
     assert len(june) >= 2, "the two early-June downloads (same period as the screenshot) must be in the corpus"
     for u in june:
         assert (u.setting(52), u.setting(56)) == (833, 625)
         assert round(u.setting(52) / 100 * 120) == 1000 and round(u.setting(56) / 100 * 120) == 750
-    for name, u in _units(good_files):
+    for name, u in _units(home_files):
         if u.setting(2) == 0:
             continue
         assert 3 <= u.setting(52) / 100 <= 30, (name, u.setting(52))

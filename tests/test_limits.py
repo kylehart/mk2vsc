@@ -29,12 +29,13 @@ def test_the_48v_file_is_flagged_on_absorption_and_float_only():
             assert "at minimum of allowed range (48 V; default" in h.message
 
 
-def test_the_rule_is_quiet_on_most_of_the_corpus(good_files):
+def test_the_rule_is_quiet_on_most_of_the_corpus(home_files):
     """A naive raw==min/max rule fires on every block (timers default to 0, charge current to its max).
-    The narrowed rule fires only on blocks carrying a non-default extreme physical value."""
+    The narrowed rule fires only on blocks carrying a non-default extreme physical value: on Systems A to D,
+    one block in ten at most, and only on the charge voltages."""
     flagged_blocks = total = 0
     names = set()
-    for data in good_files.values():
+    for data in home_files.values():
         for serial, hs in _hits(data).items():
             total += 1
             if hs:

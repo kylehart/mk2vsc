@@ -339,16 +339,16 @@ def test_intent_for_check_is_what_check_intent_reads(good_files, tmp_path):
 EXPECTED_HITS = {"D1": 48, "D2": 44, "C1": 14, "V1": 18, "V2": 1, "E1": 6, "E2": 10}   # 82 device-form files, 164 blocks
 
 
-def test_corpus_precision_counts_and_quiet_systems(good_files):
-    """Exact hit counts over the device-form corpus (regenerate by running this test after a fixture lands; the
-    numbers are the rule's documented precision).  System D never triggers anything; System B never carries the
+def test_corpus_precision_counts_and_quiet_systems(home_files):
+    """Exact hit counts over the device-form files of Systems A to D (regenerate by running this test after a
+    fixture of theirs lands; the numbers are the rules' documented precision).  System D never triggers anything; System B never carries the
     lead-acid signature, the VS trap, or a range-edge value."""
     import collections
     from mk2vsc.diagnose import diagnose_bytes
     hits = collections.Counter()
     blocks = files = 0
     quiet = {"D1", "V1", "V2", "C1"}          # System B carries a stub download (E1) and a pair mismatch (D2)
-    for key, data in good_files.items():
+    for key, data in home_files.items():
         fr = diagnose_bytes(data, name=os.path.basename(key))
         if fr.status != "ok":
             assert fr.status == "upload_form" and [f.rule for f in fr.findings] == ["P3"]

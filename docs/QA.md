@@ -15,10 +15,16 @@ Everything runs against the real device files in `fixtures/` (see docs/FIXTURES.
 under `fixtures/synthetic/` are built from those blocks to exercise the single-unit and three-phase shapes;
 they are not evidence for any Observed claim and the corpus tests exclude them.
 
+A corpus test has one of two scopes. A claim about the file format runs on every well-formed device file and
+must hold on any file mk2vsc reads. A fact about Systems A to D (two-inverter pairs, firmware 2729560, 120 V,
+the values their installer chose, the exact hit counts of the diagnose rules) runs on their files only, and its
+test name says so. A file from another system can break the first kind, and that is a finding; it cannot break
+the second.
+
 | file | what it proves |
 |---|---|
-| `tests/test_sections.py` | Every good fixture parses, every section checksum validates, the pointer chain is contiguous and ends at EOF, parse then serialize is byte-exact, rebuilding pointers and checksums from payloads reproduces the input byte-for-byte, the historical formula (`sum32(block[2:]) + 0x6142000F`) equals the plain word sum, the header sections are identical across the corpus, and the three deliberately broken files are detected. |
-| `tests/test_claims.py` | Every checkable claim in docs/FIELDS.md and `mk2vsc/units.py`, checked on all 178 inverter blocks of the 89 well-formed fixtures: serial position, firmware word, slot bytes, assistant-flag encoding, the +10 upload-form shift (setting 5 reads 120 V on every block under the offset model), timestamps are plausible unix times, CONFIRMED/HIGH fields decode to physically sensible values, grid-code flag tracks GUI-authored installs, the retracted SOC field is the high byte of setting 88, region 128 to 189 is unprogrammed on bare blocks, and the field table itself is internally consistent (every CONFIRMED/HIGH entry states evidence). |
+| `tests/test_sections.py` | Every good fixture parses, every section checksum validates, the pointer chain is contiguous and ends at EOF, parse then serialize is byte-exact, rebuilding pointers and checksums from payloads reproduces the input byte-for-byte, the historical formula (`sum32(block[2:]) + 0x6142000F`) equals the plain word sum, `Mk2vscInfo` has the same shape in every file, `BareSettingInfo` is one template per firmware (Systems A to D: one format version, one schema), and the three deliberately broken files are detected. |
+| `tests/test_claims.py` | Every checkable claim in docs/FIELDS.md and `mk2vsc/units.py`, checked on all 178 inverter blocks of the 89 well-formed fixtures: serial position, firmware word (a seven-digit number; 2729560 on Systems A to D), slot bytes, assistant-flag encoding, the +10 upload-form shift (setting 5 lies inside its own schema range on every block under the offset model; 120 V on Systems A to D), timestamps are plausible unix times, CONFIRMED/HIGH fields decode to the values installed on Systems A to D, grid-code flag tracks GUI-authored installs, the retracted SOC field is the high byte of setting 88, region 128 to 189 is unprogrammed on bare blocks, and the field table itself is internally consistent (every CONFIRMED/HIGH entry states evidence). |
 | `tests/test_writer.py` | Edit then revert reproduces the original file byte-for-byte; an edit to all inverters changes only the intended bytes plus checksums; edits on ESS blocks leave the assistant area untouched; unverified fields, flag registers, unknown serials, out-of-range values, upload-form input and corrupt input are refused; the archived prepared files from the 2026-07-20 charge-profile corrections are reproduced exactly from their baselines. |
 | `tests/test_diff.py` | Two real consecutive downloads differ only in bookkeeping; the pair whose blocks swapped file position is invisible when compared by serial while a positional diff shows dozens of differences; a stub download is reported as a content change; a GUI export and the device's re-download of it agree on every setting. |
 | `tests/test_qualify.py` | Inverter disagreement fails; intended values pass on the corrected file and fail on the mismatched one; wrong-system serials fail; the stub fails; the rollback file that caused the month-long regression is caught. |
@@ -35,7 +41,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-674 tests, under three seconds.
+682 tests, under four seconds.
 
 ## The corpus and its limits
 
@@ -60,7 +66,8 @@ A claim test failing on a file from outside this envelope is the expected way to
 
 Files from other people's systems are not committed (docs/donate.md says what we do with a donated file).
 They are run through `tools/validate_dir.py`, which prints counts only: no file name, serial, timestamp or
-full firmware number. The table below is that output for the set held on 2026-09-11: ten files posted
+full firmware number, and through the whole test suite with `MK2VSC_EXTRA_FIXTURES` (CONTRIBUTING.md,
+"Files you may not publish"), whose log names the files and so stays local. The table below is that output for the set held on 2026-09-11: ten files posted
 publicly by their owners on the Victron Community, used here for testing only. "phase_model" is the
 per-slot byte pattern in docs/FORMAT.md 3.1.1 (not scored on two-unit files); "records_imply_assistant_flag"
 is the one direction of the flag/area relation that holds on our corpus (a block carrying assistant records
