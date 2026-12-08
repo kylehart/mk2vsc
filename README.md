@@ -34,8 +34,8 @@ built to do that, together with everything we learned about the file along the w
   * qualifies a file against the values you intended before you upload and after you re-download,
   * mines a library of archived downloads into a dated, per-inverter change log (`mk2vsc history`).
 * A corpus of 129 real configuration files with a manifest (92 from our own four systems, 37 contributed from
-  six others), three synthetic single-unit and three-phase files, and a test suite that checks every
-  documented claim against the corpus (948 tests).
+  six others), 18 contributed `.vsc` and `.vms` files, three synthetic single-unit and three-phase files, and a test suite that checks every
+  documented claim against the corpus (994 tests).
 * A written account of the format as we understand it, and of what we do not understand.
 
 ## What this is not
@@ -75,7 +75,7 @@ Or from source, with the fixture corpus and tests:
 ```
 git clone https://github.com/kylehart/mk2vsc.git && cd mk2vsc
 python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
-.venv/bin/pytest          # 948 tests against the fixture corpus
+.venv/bin/pytest          # 994 tests against the fixture corpus
 ```
 
 ## Quickstart: one download, one change
@@ -190,7 +190,8 @@ are how we make that safe; docs/CHANGE_CONTROL.md explains each one and the inci
 The `fixtures/` directory holds 92 unique files from 4 split-phase MultiPlus systems (8 inverters,
 firmware 2729560, format version 1.33) collected between June and September 2026, including device
 downloads, GUI exports, files our tools produced, and three deliberately broken files kept as negative
-controls, plus three synthetic files built from those blocks for the single-unit `.rvsc` and the three- and
+controls; 37 downloads and VEConfigure exports from six other systems and 18 `.vsc` and `.vms` files, all
+contributed in mk2vsc-70 (docs/FIXTURES.md); and three synthetic files built from those blocks for the single-unit `.rvsc` and the three- and
 six-unit three-phase shapes (`fixtures/synthetic/`). `fixtures/manifest.json` records each file's hash,
 origin, state and inverters. The tests in `tests/` check structure, checksums, byte-exact round trips, every
 documented field claim, the writer, the diff, the qualifier and the CLI against that corpus. Files we may not
@@ -221,8 +222,9 @@ tool with it.
 * Covered: configuration files of VE.Bus inverter/chargers behind a GX device, single-unit (`.rvsc`) and
   multi-unit (`.rvms`: parallel, split-phase, three-phase), as VRM Remote VEConfigure downloads them and as
   Venus OS 3.60+ writes them to `/data/conf/` for its VE.Bus backup (same file, same GX program). Every
-  Observed claim is tested on our own corpus: one firmware (2729560), one format version (1.33), one
-  product family, two-inverter split-phase pairs. Files from other systems that we may not publish (single
+  Observed claim is tested on the corpus: our own four split-phase pairs (firmware 2729560, format 1.33)
+  and six systems contributed in mk2vsc-70 (two-phase, single-unit, three-phase of three and six units, a
+  Quattro split-phase pair; 230 V and 120 V; format 1.30 and 1.33). Files from other systems that we may not publish (single
   units, a parallel pair, three-phase systems of three and six units; firmware families 19, 20, 26 and 27;
   format versions 1.30 to 1.33; 12 V and 48 V; 120 V and 230 V) parse, validate, align and round-trip with
   the same code; the aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.

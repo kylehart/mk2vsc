@@ -23,14 +23,15 @@ the second.
 
 | file | what it proves |
 |---|---|
-| `tests/test_sections.py` | Every good fixture parses, every section checksum validates, the pointer chain is contiguous and ends at EOF, parse then serialize is byte-exact, rebuilding pointers and checksums from payloads reproduces the input byte-for-byte, the historical formula (`sum32(block[2:]) + 0x6142000F`) equals the plain word sum, `Mk2vscInfo` has the same shape in every file, `BareSettingInfo` is one template per firmware (Systems A to D: one format version, one schema), and the three deliberately broken files are detected. |
+| `tests/test_sections.py` | Every good fixture parses, every section checksum validates, the pointer chain is contiguous and ends at EOF, parse then serialize is byte-exact, rebuilding pointers and checksums from payloads reproduces the input byte-for-byte, the historical formula (`sum32(block[2:]) + 0x6142000F`) equals the plain word sum, `Mk2vscInfo` has the same shape in every file, `BareSettingInfo` is one template per firmware (Systems A to D: one format version, one schema), the three deliberately broken files are detected, the firmware-update download is refused as `ConcatenatedConfigurations` while each of its parts parses alone, and every `.vsc` is refused as `SavedSettingsFile` by the download readers and the writer, with `edit` writing nothing. |
 | `tests/test_claims.py` | Every checkable claim in docs/FIELDS.md and `mk2vsc/units.py`, checked on all 252 inverter blocks of the 125 well-formed fixtures: serial position, firmware word (a seven-digit number; 2729560 on Systems A to D), slot bytes, assistant-flag encoding, the +10 upload-form shift (setting 5 lies inside its own schema range on every block under the offset model; 120 V on Systems A to D), timestamps are plausible unix times, CONFIRMED/HIGH fields decode to the values installed on Systems A to D, the grid code is 0 or 1 on Systems A to D, the retracted SOC field is the high byte of setting 88, settings 129 to 189 are the grid code's parameter block (0xffff unless a named standard is selected, the same words for one code on every block), and the field table itself is internally consistent (every CONFIRMED/HIGH entry states evidence). |
 | `tests/test_toggle_chain.py` | The VEConfigure files contributed in mk2vsc-70, one option changed per file on the L1 unit: setting 81 stores the number of the grid code selected (1 Other, 5 VDE-AR-N 4105, 17 EN 50549-1, 0 after a reset), the L2 unit keeps its code, and the corpus holds no other value; settings 128 and 191 count every grid-code save and 190 follows the loss-of-mains choice; each of the chain's 27 steps changes exactly the bits and settings listed, on the L1 unit only, and every flag bit it moves has a confirmed VEConfigure placement; setting 0 bit 11 is storage mode, not the charge curve. |
 | `tests/test_writer.py` | Edit then revert reproduces the original file byte-for-byte; an edit to all inverters changes only the intended bytes plus checksums; edits on ESS blocks leave the assistant area untouched; unverified fields, flag registers, unknown serials, out-of-range values, upload-form input and corrupt input are refused; the archived prepared files from the 2026-07-20 charge-profile corrections are reproduced exactly from their baselines. |
 | `tests/test_diff.py` | Two real consecutive downloads differ only in bookkeeping; the pair whose blocks swapped file position is invisible when compared by serial while a positional diff shows dozens of differences; a stub download is reported as a content change; a GUI export and the device's re-download of it agree on every setting. |
 | `tests/test_qualify.py` | Inverter disagreement fails; intended values pass on the corrected file and fail on the mismatched one; wrong-system serials fail; the stub fails; the rollback file that caused the month-long regression is caught. |
 | `tests/test_assistants.py` | Bare blocks have the empty header and the free-space counter relation holds; every block of every ESS download carries one record; on Systems A to D GUI-installed ESS has exactly one 704 and one 1152 byte record per system and the 1152 byte body is identical across them; the records of Systems E to H as tabulated in docs/ASSISTANTS.md 2; the stub is detected on all six stub blocks. |
-| `tests/test_manifest.py` | Every fixture is in the manifest with a matching sha256 and size, and no two fixtures have the same content. |
+| `tests/test_manifest.py` | Every fixture, `.vsc` and `.vms` included, is in the manifest with a matching sha256 and size, and no two fixtures have the same content. |
+| `tests/test_vsc.py` | The `.vsc` and `.vms` files of Systems K and L, read-only (docs/FORMAT.md 6): the `.vsc` settings array is where the file's own schema fits best (138/138 on K, 136/138 on L, next best 113); the schema records have System A's scales on 190 of 192; VEConfigure's second copy of the settings (`DatafileSection`) is each decoded setting times a factor fixed per setting in every file VEConfigure wrote, and its check byte holds in those files and fails in the hand-edited `test_b`; the contributor's two edits sit where the reader places setting 4 and key 4; each `.vsc` header group equals its `.vms` record by unit index; the `.vms` mode byte matches the file names; `show`, `validate` and `census` read both and the reader refuses layouts it has not seen. Not covered: what VEConfigure or a device does with any of these files. |
 | `tests/test_cli.py` | Exit codes and output of every subcommand. |
 | `tests/test_topologies.py` | The synthetic single-unit and three-phase files (built by `tools/gen_synthetic_fixtures.py`, checked byte for byte against it): one, three and six inverters parse, validate, align and round-trip; the single-unit file is the byte prefix of its source; the phase and unit bytes decode per block and appear in `census`, `show` and the JSON; `diagnose` runs the per-block rules on one unit and reports D2 and E2 as not applicable; the writer edits absorption and float on the single-unit file with only those bytes and the checksum changing, and the revert is byte-exact; the firmware number is the low 24 bits of the word (a corpus block with the high byte set reads 2729560 and `census` says so); the assistant flag is read by its high nibble; `tools/validate_dir.py` prints aggregates and nothing identifying. |
 
@@ -42,7 +43,8 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-948 tests, under six seconds.
+994 tests, under seven seconds: 993 pass, and the private-fixture refusal test is skipped unless `MK2VSC_EXTRA_FIXTURES` names
+a directory holding a file the reader refuses.
 
 ## The corpus and its limits
 
@@ -53,7 +55,9 @@ python -m venv .venv
 - 37 files contributed in mk2vsc-70 from Systems E to J: two-phase, single-unit, three-phase (three and six units)
   and a Quattro split-phase pair, 15 inverters (14 in the readable files), five firmware versions among the readable files,
   format versions 1.30 and 1.33 (1.32 in the refused firmware-update download),
-  including 30 VEConfigure exports (docs/FIXTURES.md).
+  including 30 VEConfigure exports (docs/FIXTURES.md);
+- 18 `.vsc` and `.vms` files contributed in mk2vsc-70 as Systems K and L: one 12 V MultiPlus and VE.Bus System
+  Configurator demo units. They are not downloads; tests/test_vsc.py reads them and the corpus tests do not.
 Three files are deliberately broken and listed in `tests/conftest.py` `KNOWN_BAD` with the reason:
 a file with deliberately stale checksums (a negative control for the validator).
 

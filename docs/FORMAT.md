@@ -13,9 +13,11 @@ one of three labels:
 * **Inferred**: the narrowest reading of the observations that we have not verified independently.
 * **Unknown**: bytes we can locate but cannot explain.
 
-The corpus behind every Observed claim: 92 unique device files (`fixtures/`, see `docs/FIXTURES.md`), 8
-inverters (MultiPlus-II class, 48 V battery, 120 V output) in 4 two-inverter split-phase systems, a single
-firmware version (2729560, shown as "v560" in VRM), a single format version ("1.33"). Three synthetic files
+The corpus behind every Observed claim: 129 device files from ten systems (`fixtures/`, see `docs/FIXTURES.md`).
+92 are from our own four two-inverter split-phase systems (MultiPlus-II class, 48 V battery, 120 V output,
+firmware 2729560, shown as "v560" in VRM, format "1.33"). 37 were contributed in mk2vsc-70 from six others:
+two-phase, single-unit, three-phase of three and six units, and a Quattro split-phase pair, 230 V and 120 V,
+format "1.30" and "1.33". §6 rests on 18 further contributed files that are not downloads. Three synthetic files
 built from those blocks (`fixtures/synthetic/`) exercise the single-unit and three-phase shapes. Files from
 other systems that we may not publish (single-unit, parallel, three-phase; four firmware families; format
 versions 1.30 to 1.33) were run through `tools/validate_dir.py`; where a statement below rests on them it says
