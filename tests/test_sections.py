@@ -117,6 +117,36 @@ def test_refused_files_are_refused_by_name(refused_path):
         RvmsFile.parse(open(refused_path, "rb").read())
 
 
+def _saved_settings_files():
+    from tests.conftest import saved_file_paths
+    return [p for p in saved_file_paths() if p.endswith(".vsc")]
+
+
+@pytest.mark.parametrize("path", _saved_settings_files(), ids=lambda p: p.rsplit("/", 1)[-1])
+def test_a_vsc_is_refused_by_name_by_the_rvms_readers_and_the_writer(path):
+    """A VEConfigure settings file (.vsc, Systems K and L) shares the container but carries one unit's settings in a
+    BareSettingDataInfo section and no BareSettingData block: every reader that assumes the download layout, and
+    the writer, refuse it by name rather than report zero inverters (mk2vsc-70)."""
+    import mk2vsc
+    from mk2vsc.sections import SavedSettingsFile
+    from mk2vsc.writer import set_settings
+    data = open(path, "rb").read()
+    assert [s.name for s in RvmsFile.parse_container(data).sections] == [b"Mk2vscInfo", b"BareSettingDataInfo",
+                                                                          b"DatafileSection"]
+    for read in (RvmsFile.parse, mk2vsc.loads, lambda d: set_settings(d, [(None, "absorption_V", 14.2)])):
+        with pytest.raises(SavedSettingsFile):
+            read(data)
+    assert issubclass(SavedSettingsFile, RvmsParseError)
+
+
+def test_edit_on_a_vsc_writes_nothing(tmp_path, capsys):
+    from mk2vsc.cli import main
+    out = tmp_path / "out.vsc"
+    assert main(["edit", "-o", str(out), _saved_settings_files()[0], "absorption=14.2"]) == 1
+    assert not out.exists()
+    assert "VEConfigure settings file (.vsc)" in capsys.readouterr().err
+
+
 def test_each_part_of_the_firmware_update_download_is_a_complete_file(refused_path):
     """docs/FORMAT.md 1: the configurations sit one after the other, each with section pointers counted from the
     start of its own part, so each part, cut at its header, parses and validates on its own."""

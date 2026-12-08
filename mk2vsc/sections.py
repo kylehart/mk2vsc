@@ -33,6 +33,7 @@ MAGIC = b"VEConfig setting section file"
 SECTION_MK2 = b"Mk2vscInfo"
 SECTION_INFO = b"BareSettingInfo"
 SECTION_DATA = b"BareSettingData"
+SECTION_VSC = b"BareSettingDataInfo"     # the one settings section of a VEConfigure settings file (.vsc); vsc.py
 
 
 class RvmsParseError(ValueError):
@@ -116,6 +117,23 @@ class ConcatenatedConfigurations(RvmsParseError):
 
     def __reduce__(self):
         return (ConcatenatedConfigurations, (self.starts,))
+
+
+class SavedSettingsFile(RvmsParseError):
+    """The file is a VEConfigure settings file (``.vsc``), not a VRM download.
+
+    Raised by ``RvmsFile.parse`` when the file carries a ``BareSettingDataInfo`` section.  A ``.vsc`` uses the same
+    container, but one unit's header, schema and settings sit in that one section, with no serial and no
+    ``BareSettingData`` block.  The ``.rvms`` readers and the writer refuse it by name.
+    """
+
+    def __init__(self):
+        super().__init__("the file is a VEConfigure settings file (.vsc): one unit's settings in a BareSettingDataInfo "
+                         "section, not the BareSettingData blocks of a VRM download. mk2vsc reads and edits VRM "
+                         "downloads only; see docs/ERRORS.md, SavedSettingsFile.")
+
+    def __reduce__(self):
+        return (SavedSettingsFile, ())
 
 
 def sum32_le(data: bytes, start: int = 0, end: Optional[int] = None) -> int:
@@ -203,6 +221,16 @@ class RvmsFile:
     # ------------------------------------------------------------------ parsing
     @classmethod
     def parse(cls, data: bytes) -> "RvmsFile":
+        """Parse a VRM download (``.rvms``/``.rvsc``).  Raises ``SavedSettingsFile`` on a ``.vsc``, which shares the
+        container but not the layout every reader of this class assumes."""
+        f = cls.parse_container(data)
+        if any(s.name == SECTION_VSC for s in f.sections):
+            raise SavedSettingsFile()
+        return f
+
+    @classmethod
+    def parse_container(cls, data: bytes) -> "RvmsFile":
+        """The section walk alone, for any file in the container (``.rvms``, ``.rvsc`` and ``.vsc``)."""
         if len(data) < 2 + len(MAGIC):
             raise RvmsParseError("file too short to hold the magic header")
         n = struct.unpack_from("<H", data, 0)[0]

@@ -1,6 +1,6 @@
 ---
 title: "The fixture corpus"
-description: "129 real .rvms and .rvsc files from ten systems (92 from our own four, 37 contributed in mk2vsc-70), what each is, the negative controls, and the three synthetic single-unit and three-phase files."
+description: "129 real .rvms and .rvsc files from ten systems (92 from our own four, 37 contributed in mk2vsc-70), 18 contributed .vsc and .vms files, what each is, the negative controls, and the three synthetic single-unit and three-phase files."
 ---
 
 # The fixture corpus
@@ -14,6 +14,11 @@ description: "129 real .rvms and .rvsc files from ten systems (92 from our own f
 
 Every corpus test in `tests/` runs against the real files except the malformed and refused ones listed under
 "Negative controls", and `fixtures/manifest.json` records what each one is.
+
+It also holds 18 files that are not VRM downloads, attached to mk2vsc-70 by the same contributor: twelve
+VEConfigure settings files (`.vsc`) and six VE.Bus System Configurator files (`.vms`), as Systems K and L (below).
+The download readers and the writer refuse a `.vsc` by name (`SavedSettingsFile`, docs/ERRORS.md), and the
+corpus tests do not run on these files.
 
 ## Where the files come from
 
@@ -52,6 +57,17 @@ something the bytes alone establish; the firmware, format version and block shap
 | System H | HQ00ANON004 to 009 | three-phase, two units per phase, ESS | 2627560 | 1.33 |
 | System I | HQ00ANON013, HQ00ANON014 | Quattro, split-phase, the shorter block header (docs/FORMAT.md 3.1) | 2053459 | 1.30 |
 | System J | HQ00ANON015 | one unit; a VRM download made during a firmware update: two configurations in one file, refused by the reader (below) | 2671508, then 2671556 (each part's schema) | 1.32 |
+
+### Systems K and L: `.vsc` and `.vms` files, contributed in mk2vsc-70
+
+These files carry no serial. They are byte for byte the public attachments, renamed with the system's prefix; the
+manifest's `contributed` key gives each one's original path. The contributor attached 19; one `.vsc` was
+byte-identical to another and is kept once (its manifest entry says which).
+
+| system | files | what they are | firmware | format |
+|---|---|---|---|---|
+| System K | 3 `.vsc` | one MultiPlus 12/800 saved by VEConfigure (`saved_by_veconfigure`), and two copies the contributor edited by hand to see which copy of the settings VEConfigure loads: `test_a` (setting 4 in the settings array) and `test_b` (key 4 in the `DatafileSection`, check byte not updated) | 2661556 | 1.33 |
+| System L | 6 `.vms`, 9 `.vsc` | VE.Bus System Configurator with demo units: split-phase sets in fixed, floating and floating-with-return mode, an unlinked split-phase `.vms`, and three-phase sets in fixed and floating mode, each `.vms` with the `.vsc` of its units | 0 (demo units) | 1.12 |
 
 ## Classification
 
@@ -302,3 +318,21 @@ fixture and paste the output here.
 | system_h/system_h_2026-07-11_download_ess_deviceform_1.rvms | 8510 | ess | deviceform | download | HQ00ANON006 (667, ea), HQ00ANON007 (552, ea), HQ00ANON005 (1433, e8), HQ00ANON004 (552, e8), HQ00ANON008 (667, e9), HQ00ANON009 (550, e9) |
 | system_i/system_i_2026-11-15_download_bare_deviceform_1.rvms | 3259 | bare | deviceform | download | HQ00ANON013 (482, 55), HQ00ANON014 (480, 54) |
 | system_j/system_j_2026-02-06_download_ess_deviceform_1.rvms | 10076 | ess | deviceform | download | HQ00ANON015 (1639, e0), HQ00ANON015 (546, e0) |
+| system_k/system_k_saved_by_veconfigure.vsc | 5954 |  | vsc | veconfigure-save | no serial; one unit |
+| system_k/system_k_test_a_settings_array_25A.vsc | 5954 |  | vsc | experiment | no serial; one unit |
+| system_k/system_k_test_b_datafilesection_20A.vsc | 5954 |  | vsc | experiment | no serial; one unit |
+| system_l/system_l_3phase_fixed.vms | 206 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_3phase_fixed_unit1.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_fixed_unit2.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_fixed_unit3.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_floating.vms | 206 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_3phase_floating_unit2.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_floating_unit3.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_fixed.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_floating.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_floating_with_return.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_unconfigured.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_unit1_l1.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_unit2_fixed.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_unit2_floating.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_unit2_floating_with_return.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |

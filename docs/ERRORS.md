@@ -205,7 +205,7 @@ firmware, product or tool build outside the corpus (every readable download we h
 in a payload of 2209 to 4001 bytes; docs/FIXTURES.md lists the firmware). What to do: run `mk2vsc validate` on it, then open a "fixture wanted"
 issue with the message and the `validate` output; if you can share the file, it names the layout for
 everyone (CONTRIBUTING.md, "Files from hardware we do not have"). Confidence: the layout is Observed on
-our corpus only; other layouts are Unknown (docs/FORMAT.md section 6).
+our corpus only; other layouts are Unknown (docs/FORMAT.md section 7).
 
 ### UnsupportedLayout  "BareSettingData (inverter block N): <check>; found <bytes>"
 
@@ -235,6 +235,19 @@ Device state: nothing written; mk2vsc only read the file. What to do: download t
 firmware update has finished. Each part, cut at a listed offset, is a complete file on the one example we hold;
 which part the device runs after the update is Unknown. Confidence: the refusal is tested on corpus downloads
 joined end to end.
+
+### SavedSettingsFile  "the file is a VEConfigure settings file (.vsc): one unit's settings in a BareSettingDataInfo section ..."
+
+The file is a `.vsc`: VEConfigure's File, Save, or the per-unit file VE.Bus System Configurator writes next to its
+`.vms`. It uses the download's container, but one unit's header, schema and settings sit in a `BareSettingDataInfo`
+section, with no serial and no `BareSettingData` block. `show`, `validate`, `census`, `edit`, `diff`, `check`,
+`verify`, `diagnose` (status `unparseable`), `history` (skipped with the reason), `parity`, `assistant`,
+`mk2vsc.load` and the writer refuse it with this message, rather than report a file with no inverters. The class
+is `mk2vsc.SavedSettingsFile`, a `RvmsParseError`.
+
+Device state: nothing written; mk2vsc only read the file. What to do: to edit settings, download the configuration
+from VRM (Device list, Remote VEConfigure) and edit that. Confidence: the refusal is tested on the twelve `.vsc`
+files of Systems K and L.
 
 ### ConflictingSchemas  "the file carries N BareSettingInfo sections (firmware ...) whose records differ at setting(s) ..."
 
@@ -269,4 +282,5 @@ map to schemas. Confidence: the refusal is tested on a file built from a corpus 
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
 | ConcatenatedConfigurations (mk2vsc) | no (read only) | download again after the firmware update | one example held |
 | ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
+| SavedSettingsFile (mk2vsc) | no (read only) | edit a VRM download instead | twelve `.vsc` files held |
 | UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |

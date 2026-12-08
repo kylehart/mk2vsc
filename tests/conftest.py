@@ -64,6 +64,12 @@ def all_fixture_paths():
     return sorted(glob.glob(os.path.join(FIXTURES, "*", "*.rvms")) + glob.glob(os.path.join(FIXTURES, "*", "*.rvsc")))
 
 
+def saved_file_paths():
+    """The VEConfigure settings files (.vsc) and System Configurator files (.vms) under fixtures/: read by mk2vsc.vsc,
+    refused by the .rvms readers, so they are not in the corpus of the format claims (tests/test_vsc.py)."""
+    return sorted(glob.glob(os.path.join(FIXTURES, "*", "*.vsc")) + glob.glob(os.path.join(FIXTURES, "*", "*.vms")))
+
+
 def is_synthetic(p):
     return rel(p).startswith(SYNTHETIC_DIR + "/")
 

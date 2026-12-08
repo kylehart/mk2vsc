@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-08",
- "count": 132,
+ "count": 150,
  "entries": [
   {
    "file": "system_a/system_a_2026-06-18_experiment_bare_deviceform_1.rvms",
@@ -3107,7 +3107,187 @@
    ],
    "contributed": "mk2vsc-70 samples/concatenated/firmware_update_two_configs.rvms",
    "notes": ""
+  },
+  {
+   "file": "system_k/system_k_saved_by_veconfigure.vsc",
+   "sha256": "6c06e4b475b5fd5f246798bffa91a6d9b012c9889ddac970d2f6d9803bfdd6d4",
+   "size": 5954,
+   "system": "K",
+   "origin": "veconfigure-save",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/vsc/12v_unit_saved_by_veconfigure.vsc",
+   "notes": "MultiPlus 12/800, firmware 2661556, saved by VEConfigure"
+  },
+  {
+   "file": "system_k/system_k_test_a_settings_array_25A.vsc",
+   "sha256": "8692f703b9b8e95745a66a33a9f811bb0bf70d987efad360fcadd134e47dcc86",
+   "size": 5954,
+   "system": "K",
+   "origin": "experiment",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/vsc/test_a_settings_array_25A.vsc",
+   "notes": "the saved file with setting 4 changed 31 -> 25 in the settings array and the section checksum fixed, by the contributor"
+  },
+  {
+   "file": "system_k/system_k_test_b_datafilesection_20A.vsc",
+   "sha256": "001a66c2df908a1c6ef48743df563ad3f4b9abf17fa3500be172cc250c3928e6",
+   "size": 5954,
+   "system": "K",
+   "origin": "experiment",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/vsc/test_b_datafilesection_20A.vsc",
+   "notes": "the saved file with DatafileSection key 4 changed 186 -> 120 and the section checksum fixed, by the contributor; the section's check byte was not updated"
+  },
+  {
+   "file": "system_l/system_l_3phase_fixed.vms",
+   "sha256": "61ef40ce3e24efc131f9b00c457120af51535d20f14d9218db05cd7a5f2b69d8",
+   "size": 206,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vms",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_fixed.vms",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_3phase_fixed_unit1.vsc",
+   "sha256": "2d5f888aa0689fede7cee2fe888f8983e4f557567dd6085c3facd5123a39dc94",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_fixed_unit1.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0); also the L1 unit of the three-phase floating set: the contributor's demo-system-configurator/3phase_floating_unit1.vsc is byte-identical and is not kept twice"
+  },
+  {
+   "file": "system_l/system_l_3phase_fixed_unit2.vsc",
+   "sha256": "4c2937be4b16608634713bb1ba70c3dfef2df2fc1110d37c80a0d2c7aeba49dc",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_fixed_unit2.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_3phase_fixed_unit3.vsc",
+   "sha256": "445850bcb82a65fb2542f3a3b4a03630daa07c25ea28ff2dbd6f4676489c13f7",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_fixed_unit3.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_3phase_floating.vms",
+   "sha256": "76204fc597e994800f7ae7e04d477dd67095eb7668bc01306823b59c9a7190d8",
+   "size": 206,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vms",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_floating.vms",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_3phase_floating_unit2.vsc",
+   "sha256": "ec7c05a561ae5c129846ceaf4b382e14a4e5b1fa38f8810ab29e15e93c343477",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_floating_unit2.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_3phase_floating_unit3.vsc",
+   "sha256": "1f23be3ea979aabef078257d9e5130e897ea912d3bd48720ad014882237f966e",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/3phase_floating_unit3.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_fixed.vms",
+   "sha256": "b9b72b1f6c53af9bb37b706bc06e497cb94f258069cdb366d2e3e7e7004e1b72",
+   "size": 152,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vms",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_fixed.vms",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_floating.vms",
+   "sha256": "f5c1e98df5c1a91ef2e22e2cac2f4619a6af242d5385f196fc27bdd8869711d3",
+   "size": 152,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vms",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_floating.vms",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_floating_with_return.vms",
+   "sha256": "a07d4e62168193c6665bf077b1497e4c6b1efad45114d6da3dfb72345d857f26",
+   "size": 152,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vms",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_floating_with_return.vms",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_unconfigured.vms",
+   "sha256": "182a729c3f83bd1720dcbf7d92a8125c3d9e68ca676529c144917914583a5786",
+   "size": 152,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vms",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_unconfigured.vms",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_unit1_l1.vsc",
+   "sha256": "dd44bc9ca039a1ce139a14131bc382591926d0e0874e619f86b2cee03d6dd619",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_unit1_l1.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_unit2_fixed.vsc",
+   "sha256": "93073a49cc6fde7f2d48553497abdb60192993f23173570f8c81712c2514dc95",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_unit2_fixed.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_unit2_floating.vsc",
+   "sha256": "e07b113c9aeb0d89cb5bae6c9d96c7ba177b0abbdc3bfa37985571fe6d85ad70",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_unit2_floating.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
+  },
+  {
+   "file": "system_l/system_l_split_unit2_floating_with_return.vsc",
+   "sha256": "22efc531f2f2f91b95a8e006f05c0480ffb1608ded8c792aaecf6331502fb1aa",
+   "size": 6078,
+   "system": "L",
+   "origin": "system-configurator",
+   "form": "vsc",
+   "contributed": "mk2vsc-70 samples/demo-system-configurator/split_unit2_floating_with_return.vsc",
+   "notes": "VE.Bus System Configurator, demo units (firmware 0)"
   }
  ],
- "serials_note": "Inverter serials are pseudonyms of the same shape as real ones: HQ0000<system><unit> on Systems A to D, where every other byte is as downloaded; HQ00ANONnnn on the files contributed in mk2vsc-70 (systems E to J), replaced by the contributor with the section checksums recomputed, and those files are byte for byte the public attachments."
+ "serials_note": "Inverter serials are pseudonyms of the same shape as real ones: HQ0000<system><unit> on Systems A to D, where every other byte is as downloaded; HQ00ANONnnn on the files contributed in mk2vsc-70 (systems E to J), replaced by the contributor with the section checksums recomputed, and those files are byte for byte the public attachments. The .vsc and .vms files of Systems K and L (mk2vsc-70) carry no serial and are byte for byte the public attachments."
 }
