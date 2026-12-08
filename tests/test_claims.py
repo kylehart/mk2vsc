@@ -137,8 +137,9 @@ def test_systems_a_to_d_settings_decode_to_their_installed_values(home_files):
         assert u.setting(88) == 5200, name
 
 
-def test_grid_code_flag_tracks_gui_authored_ess(home_files, manifest):
-    """Setting 81 is 0 on every bare download and 1 on every block whose assistant was installed via the GUI."""
+def test_systems_a_to_d_grid_code_is_none_or_other(home_files, manifest):
+    """On Systems A to D setting 81 (the grid code, tests/test_toggle_chain.py) is 0 on every bare download and 1
+    (Other) on every block whose assistant was installed via the GUI."""
     by_file = {e["file"]: e for e in manifest["entries"]}
     for name, u in _units(home_files):
         e = by_file[name]

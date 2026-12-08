@@ -215,19 +215,42 @@ ENUMS: Dict[str, Dict[int, str]] = {
                       2: "ignore AC input: VS on=ignore; VS off=do not ignore", 3: "dedicated ignore AC input",
                       4: "dedicated generator control", 5: "drive aux. relay (VS on=open) + dedicated ignore AC input",
                       6: "ignore AC input (VS on=ignore) + dedicated generator control"},
+    # Stored values of setting 81 with the option each one was set from. 0 and 1 agree with the list below; 5 and
+    # 17 are O1LER's, who selected each option in VEConfigure and attached the file (mk2vsc-70 toggle chain,
+    # tests/test_toggle_chain.py). Other stored values are not known.
     "EPROM_GridCode": {0: "None: (feeding energy from DC to grid not allowed)", 1: "Other: not compliant to any grid code standard",
-                       2: "Australia A: AS/NZS 4777.2:2020+A1+A2 stand alone app. M", 3: "Australia B: AS/NZS 4777.2:2020+A1+A2 stand alone app. M",
-                       4: "Australia C: AS/NZS 4777.2:2020+A1+A2 stand alone app. M", 5: "Australia: AS/NZS 4777.2:2015",
-                       6: "Austria: TOR-Erzeuger A V1.1:2019-12", 7: "Belgium: C10/11 ed. 2.1:2019-09", 8: "Czech: Czech 2024 PPDS type A1/A2",
-                       9: "Denmark: DK1, Western Denmark (Technical regulation 3.3.1)", 10: "Denmark: DK2, Eastern Denmark (Technical regulation 3.3.1)",
-                       11: "Europe: EN50549-1:2019", 12: "France: VDE V 0126-1-1 VFR 2019", 13: "Germany: VDE-AR-N 4105:2018-11, external NS protection",
-                       14: "Italy: CEI 0-21, 2014-09 and CEI 0-21;V1, 2014-12", 15: "New Zealand: AS/NZS 4777.2:2020+A1+A2 stand alone app. M",
-                       16: "New Zealand: AS/NZS 4777.2:2015", 17: "Northern Ireland: G99/NI April 2019",
-                       18: "Poland: Commission Regulation (EU) 2016/631; Wymogi ogolnego stosowania 18-12-2018; zasady wykorzysta certyfikatow v.1.2 (26/04/2021)",
-                       19: "South Africa: NRS 097-2-1:2017", 20: "Spain: RD 1699/2011 | UNE 206007-1:2013IN", 21: "UK: G99/1 Amendment 8",
-                       22: "UK: G98/1 Amendment 6 (16A max.)"},
+                       5: "Germany: VDE-AR-N 4105:2018-11, internal NS protection", 17: "Europe: EN 50549-1:2019"},
 }
 
+
+# The grid-code options in the order VEConfigure 1.33 lists them (talas9). The position in this list is NOT the
+# value stored in setting 81: selecting EN 50549-1 (12th here, index 11) stores 17, and VDE-AR-N 4105 with internal NS
+# protection (not in this build's list) stores 5 (mk2vsc-70). Display order only.
+GRID_CODE_LIST: Tuple[str, ...] = (
+    'None: (feeding energy from DC to grid not allowed)',
+    'Other: not compliant to any grid code standard',
+    'Australia A: AS/NZS 4777.2:2020+A1+A2 stand alone app. M',
+    'Australia B: AS/NZS 4777.2:2020+A1+A2 stand alone app. M',
+    'Australia C: AS/NZS 4777.2:2020+A1+A2 stand alone app. M',
+    'Australia: AS/NZS 4777.2:2015',
+    'Austria: TOR-Erzeuger A V1.1:2019-12',
+    'Belgium: C10/11 ed. 2.1:2019-09',
+    'Czech: Czech 2024 PPDS type A1/A2',
+    'Denmark: DK1, Western Denmark (Technical regulation 3.3.1)',
+    'Denmark: DK2, Eastern Denmark (Technical regulation 3.3.1)',
+    'Europe: EN50549-1:2019',
+    'France: VDE V 0126-1-1 VFR 2019',
+    'Germany: VDE-AR-N 4105:2018-11, external NS protection',
+    'Italy: CEI 0-21, 2014-09 and CEI 0-21;V1, 2014-12',
+    'New Zealand: AS/NZS 4777.2:2020+A1+A2 stand alone app. M',
+    'New Zealand: AS/NZS 4777.2:2015',
+    'Northern Ireland: G99/NI April 2019',
+    'Poland: Commission Regulation (EU) 2016/631; Wymogi ogolnego stosowania 18-12-2018; zasady wykorzysta certyfikatow v.1.2 (26/04/2021)',
+    'South Africa: NRS 097-2-1:2017',
+    'Spain: RD 1699/2011 | UNE 206007-1:2013IN',
+    'UK: G99/1 Amendment 8',
+    'UK: G98/1 Amendment 6 (16A max.)',
+)
 
 def ui_for_setting(eprom: str) -> Optional[UI]:
     return UI_BY_EPROM.get(eprom)

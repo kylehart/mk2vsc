@@ -6,12 +6,13 @@ block offset +0x59 (device form).  Entry *n* of that array is VE.Bus **setting I
 the community MK2/MK3 protocol work (github.com/xcellsior/ve-bus-programming, "Persistent Settings
 IDs 0-255").  We established the mapping by noticing that the two fields we had confirmed
 independently (absorption at +0x5d, float at +0x5f) sit exactly where setting IDs 2 and 3 land,
-then checking the rest of the array against that reference across the whole corpus (178 blocks in 89 well-formed files):
+then checking the rest of the array against that reference across the 178 blocks of the 89 well-formed files of
+Systems A to D:
 
 * ID 5 reads 120 in every device-form block (our inverters are 120 V units)
 * ID 6 reads 500 = 50.0 A (AC input current limit, /10)
 * ID 65 reads 190 or 196 = 95 % or 98 % (SoC at bulk end, x0.5) exactly as the reference predicts
-* ID 81 (grid-code active) reads 0 in bare blocks and 1 in blocks with a grid code
+* ID 81 (the grid code) reads 0 in bare blocks and 1 in blocks with a grid code (5 and 17 on other systems)
 * ID 73 reads 6300 = the 63.00 V protection threshold that appears in our alarm history
 
 Confidence vocabulary (be honest, and be specific):
@@ -297,8 +298,12 @@ FIELDS: List[Field] = [
     _f(79, "relative_phase_info", "RelativePhaseInfo", 1, "", LOW, "", f"{RT}; schema unused here.", "0", "rtti"),
     _f(80, "my_short_id", "MyShortID", 1, "", LOW, "", f"{RT}; schema unused here.", "0", "rtti"),
     _f(81, "grid_code", "GridCode", 1, "enum", HIGH,
-       "Country / grid code standard: 0 = none; a non-zero index selects a grid code, set with the dealer password in VEConfigure. Schema 0 to 32.",
-       f"{RT}: GridCode; 0 on every bare block, 1 on every GUI-authored ESS block.", "0, 1", "rtti + ours"),
+       "Grid code: the number of the country / grid code standard, set with the dealer password in VEConfigure. 0 = none, "
+       "1 = Other (not compliant to any standard), 5 = Germany VDE-AR-N 4105:2018-11 with internal NS protection, "
+       "17 = Europe EN 50549-1:2019 (5 and 17 as selected in VEConfigure by the contributor of the mk2vsc-70 files). "
+       "The number is not the option's position in VEConfigure's list (mk2vsc.ui.GRID_CODE_LIST). Schema 0 to 32.",
+       f"{RT}: GridCode; contributed fixture pairs (System E 08->09, 23->24, 25->30; System F download -> 40); "
+       "0 or 1 on every block of Systems A to D.", "0, 1, 5, 17", "rtti + contributed"),
     _f(82, "permanent_flags0", "PermanentFlags0", 1, "bitmask", LOW, "Permanent flags; bit 0 = ShortCircuitIsFatal (VEConfigure identifier). 0 here.", f"{RT}; schema unused here.", "0", "rtti", bits={0: "ShortCircuitIsFatal"}),
     _f(83, "soc_stop_invert_pct", "SOCStopInvert", 2, "%", MEDIUM, "SoC at which inverting stops ('shut-down on SOC'); schema unused on this model.", f"{RT}.", "0", "rtti"),
     _f(84, "soc_start_invert_pct", "SOCStartInvert", 2, "%", MEDIUM, "SoC at which inverting restarts; schema unused on this model.", f"{RT}.", "0", "rtti"),
