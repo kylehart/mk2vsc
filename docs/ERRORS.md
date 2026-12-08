@@ -276,6 +276,18 @@ Device state: nothing written; mk2vsc only read the file. What it means: no down
 cut short or assembled by hand can. What to do: download the configuration again from VRM. Confidence: the refusal
 is tested on a corpus download with its blocks removed and on a file of the magic header alone.
 
+### DuplicateSerials  "two inverter blocks carry the serial HQ...; mk2vsc tells blocks apart by serial ..."
+
+Two inverter blocks in the file carry the same serial. mk2vsc compares, checks and edits blocks by serial, because
+block order is not stable between downloads (docs/FORMAT.md 3.1), so it does not guess which block is which.
+`show`, `census`, `check`, `verify`, `edit`, `diagnose` (status `unparseable`), `history`, `mk2vsc.load` and
+`decode_bytes` refuse the file with this message; `validate` still reports the container; `parity` reports it as
+not comparable. The class is `mk2vsc.DuplicateSerials`, a `RvmsParseError`.
+
+Device state: nothing written; mk2vsc only read the file. What it means: every file we hold has one block per
+serial; a block copied by hand or by a tool can produce this. What to do: download the configuration again from
+VRM. Confidence: the refusal is tested on a corpus download whose second block was replaced by a copy of its first.
+
 ## Quick table
 
 | Message | Written? | First action | Confidence |
@@ -295,6 +307,7 @@ is tested on a corpus download with its blocks removed and on a file of the magi
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
 | ConcatenatedConfigurations (mk2vsc) | no (read only) | download again after the firmware update | one example held |
 | ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
+| DuplicateSerials (mk2vsc) | no (read only) | download again from VRM | every file held has one block per serial |
 | NoInverterBlocks (mk2vsc) | no (read only) | download again from VRM | no download held lacks a block |
 | SavedSettingsFile (mk2vsc) | no (read only) | `mk2vsc show` reads it; edit a VRM download instead | twelve `.vsc` files held |
 | UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |

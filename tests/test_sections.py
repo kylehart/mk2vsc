@@ -224,3 +224,29 @@ def test_a_file_with_no_inverter_block_is_refused_by_name(what, tmp_path, capsys
         assert "no BareSettingData section" in out.out + out.err and ": QUALIFIED" not in out.out, argv
     assert not (tmp_path / "out.rvms").exists()
     assert main(["validate", str(p)]) == 0 and "0 inverters" in capsys.readouterr().out
+
+
+def test_two_blocks_of_one_serial_are_refused_by_name(tmp_path, capsys):
+    """A download whose second block is a copy of its first (checksums recomputed): every reader that reports, judges
+    or edits settings refuses it by name, and the CLI prints the reason instead of a traceback."""
+    import os
+    import mk2vsc
+    from mk2vsc.cli import main
+    from mk2vsc.decode import decode_bytes
+    from mk2vsc.sections import DuplicateSerials
+    from mk2vsc.writer import set_settings
+    from tests.conftest import FIXTURES
+    f = RvmsFile.parse(open(os.path.join(FIXTURES, "system_b", "system_b_2026-07-20_download_bare_deviceform_1.rvms"), "rb").read())
+    first = f.unit_sections[0].payload
+    data = f.rebuild([first if s.is_unit else s.payload for s in f.sections]).to_bytes()
+    for read in (mk2vsc.loads, decode_bytes, lambda d: set_settings(d, [(None, "absorption_V", 56.0)])):
+        with pytest.raises(DuplicateSerials, match="two inverter blocks carry the serial HQ0000B000"):
+            read(data)
+    p = tmp_path / "f.rvms"
+    p.write_bytes(data)
+    for argv in (["show", str(p)], ["check", str(p), "--expect", "absorption=56.8"],
+                 ["edit", str(p), "absorption_V=56.0", "-o", str(tmp_path / "out.rvms")]):
+        assert main(argv) != 0, argv
+        out = capsys.readouterr()
+        assert "two inverter blocks carry the serial" in out.out + out.err and "Traceback" not in out.err, argv
+    assert not (tmp_path / "out.rvms").exists()

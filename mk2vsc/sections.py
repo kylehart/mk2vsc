@@ -135,6 +135,23 @@ class NoInverterBlocks(RvmsParseError):
         return (NoInverterBlocks, ())
 
 
+class DuplicateSerials(RvmsParseError):
+    """Two inverter blocks of the file carry the same serial.
+
+    Raised by ``units.check_layout`` and ``units.units_by_serial``.  mk2vsc compares, checks and edits blocks by
+    serial, because block order is not stable between downloads; with two blocks of one serial it would have to
+    guess which is which.  Every file we hold has one block per serial.
+    """
+
+    def __init__(self, serial: str):
+        self.serial = serial
+        super().__init__(f"two inverter blocks carry the serial {serial}; mk2vsc tells blocks apart by serial, so it "
+                         "does not read or edit this file; see docs/ERRORS.md, DuplicateSerials.")
+
+    def __reduce__(self):
+        return (DuplicateSerials, (self.serial,))
+
+
 class SavedSettingsFile(RvmsParseError):
     """The file is a VEConfigure settings file (``.vsc``), not a VRM download.
 
