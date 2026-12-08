@@ -223,6 +223,23 @@ def test_grid_code_checker_words_agree_on_gui_authored_ess_downloads(good_files,
     assert seen["graft_unequal"] >= 10, seen   # every graft file has at least one inverter with 128 != 191
 
 
+def test_phase_bytes_in_the_corpus_and_their_angle(good_files, manifest):
+    """docs/FORMAT.md 3.1.1: every phase byte in the corpus has a label, and the low nibble times 30 degrees is the
+    angle the contributor named the file after (System E 120 and 240 degrees, System I 180)."""
+    from mk2vsc.units import PHASE_LABELS
+    seen = {u.phase_byte for _, u in _units(good_files)}
+    assert seen == {0x00, 0x04, 0x08, 0x86, 0xC6} and seen <= set(PHASE_LABELS), seen
+    named = {"two_phase_120": 120, "two_phase_240": 240, "split_phase_180": 180}
+    checked = 0
+    for e in manifest["entries"]:
+        for key, angle in named.items():
+            if key in e.get("contributed", ""):
+                second = [u for u in unit_blocks(RvmsFile.parse(good_files[e["file"]])) if u.phase_byte][0]
+                assert (second.phase_byte & 0x0F) * 30 == angle, (e["file"], hex(second.phase_byte))
+                checked += 1
+    assert checked == 3
+
+
 def _system_of(manifest):
     return {e["file"]: e["system"] for e in manifest["entries"]}
 

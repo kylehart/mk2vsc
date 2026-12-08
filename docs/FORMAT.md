@@ -264,6 +264,12 @@ known-defective early grafts put both blocks in slot (`00`, 0).
 file (System I, bare). **Unknown.** What `5` means and what a 1.30 block with an assistant carries.
 
 **Observed.** `86` is not the only split-phase value: the System I Quattro's second unit carries `c6`.
+**Inferred** (O1LER, mk2vsc-70). The phase byte's low nibble is the unit's angle in 30° steps (`0` L1, `4` 120°, `6`
+180°, `8` 240°) and bits 6 and 7 are the phase mode set in System Configurator (bit 7 floating; bits 6 and 7 floating
+with return to the original phase), so `86` is the floating 180° leg and a fixed split-phase leg would read `06`. In
+the corpus the angle agrees with the three files named after theirs (System E at 120° and 240°, System I at 180°,
+`tests/test_claims.py`); the mode bits rest on the contributor's account and on two values (`86`, `c6`). `mk2vsc`
+labels `c6` as it does `86`.
 
 The synthetic three-phase fixtures (`fixtures/synthetic/`) carry these byte patterns on cloned corpus blocks,
 so the decoding has a test in the repository; they are not evidence for the pattern, the files above are.
