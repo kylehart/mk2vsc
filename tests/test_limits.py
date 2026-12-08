@@ -76,3 +76,16 @@ def test_check_fails_on_a_misaligned_block(good_files, tmp_path):
     ok, res = qualify_file(str(out), Intent(settings={}, require_agreement=False))
     assert not ok
     assert any(l == "FAIL" and "ALIGNMENT SUSPECT" in m for l, m in res)
+
+
+def test_a_current_at_its_maximum_is_not_flagged(good_files, manifest):
+    """mk2vsc/limits.py: on the whole corpus the rule fires on the charge voltages of Systems A and C, the voltages
+    of the System I Quattro, and nothing else; System E's charge current at its 20 A maximum is not a finding."""
+    seen = set()
+    for e in manifest["entries"]:
+        if e["file"] not in good_files or e["origin"] == "synthetic":
+            continue
+        for hs in _hits(good_files[e["file"]]).values():
+            seen.update((e["system"], h.field.name, h.edge) for h in hs)
+    assert seen == {("A", "absorption_V", "minimum"), ("A", "float_V", "minimum"), ("C", "absorption_V", "minimum"),
+                    ("C", "float_V", "minimum"), ("I", "float_V", "minimum"), ("I", "dc_low_restart_offset_V", "minimum")}
