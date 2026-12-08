@@ -44,11 +44,33 @@ def test_blocks_in_one_file_have_distinct_serials_and_slots(good_files, manifest
         assert len({u.slot for u in blocks}) == len(blocks), f"{name}: slot bytes (+0x35,+0x37) must differ between units"
 
 
-def test_assistant_flag_values(home_files):
+def test_assistant_flag_values(good_files, manifest):
+    """docs/FORMAT.md 3.1.1. Low nibble: bits 2-3 = number of phases - 1, bits 0-1 = the unit index of the master
+    of the block's phase (the lowest unit index among the blocks with its phase byte). High nibble: e or f on
+    format 1.33, 5 on the format 1.30 file. On every device download and GUI export; our prepared files include
+    known-defective grafts whose two blocks share slot (00, 0)."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    seen = collections.Counter()
+    for name, data in good_files.items():
+        if by_file[name]["origin"] not in ("download", "gui-export"):
+            continue
+        f = RvmsFile.parse(data)
+        blocks = unit_blocks(f)
+        phases = {u.phase_byte for u in blocks}
+        version = f.section(b"Mk2vscInfo").payload[6:]
+        for u in blocks:
+            master = min(v.unit_index for v in blocks if v.phase_byte == u.phase_byte)
+            assert u.assistant_flag & 0x0F == (len(phases) - 1) << 2 | master, (name, u.serial, hex(u.assistant_flag))
+            assert u.assistant_flag >> 4 in ({0xE, 0xF} if version == b"1.33" else {0x5}), (name, version, u.assistant_flag)
+            seen[u.assistant_flag] += 1
+    assert set(seen) == {0xF4, 0xF5, 0xE4, 0xE5, 0xE0, 0xE8, 0xE9, 0xEA, 0x54, 0x55}, seen
+
+
+def test_systems_a_to_d_flags_are_the_split_phase_pair_values(home_files):
     seen = collections.Counter(u.assistant_flag for _, u in _units(home_files))
     assert set(seen) <= {0xF4, 0xF5, 0xE4, 0xE5}, seen
     for name, u in _units(home_files):
-        # low nibble encodes the slot: x4 pairs with slot (00,00), x5 with (86,01)
+        # x4 on slot (00,00), x5 on (86,01)
         assert (u.assistant_flag & 0x0F) == (4 if u.slot == (0, 0) else 5), (name, u.slot, u.assistant_flag)
 
 

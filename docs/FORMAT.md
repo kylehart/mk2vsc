@@ -231,6 +231,7 @@ table is in docs/QA.md):
 | six units, two per phase | `00` / `04` / `08`, each twice | `00`..`05`; +0x35 = 4 × (+0x37 mod 3) | `e8` / `e9` / `ea` | 1 (6) |
 | two units, split phase (corpus) | `00` / `86` | `00` / `01` | `f4` / `f5`, `e4` / `e5` | 89 (178) |
 
+
 On every one of those 198 blocks the flag's high nibble is `e` on a block that carries assistant records and
 `f` on a bare one (`UnitBlock.has_assistant_flag`). The converse does not hold: our own corpus holds `e` blocks
 whose area is a failed-install stub, an empty container or empty, and two 2026-06 downloads with a 6-byte
@@ -238,8 +239,31 @@ container behind an `f` nibble, so the nibble says the block is configured for a
 are present (`tests/test_topologies.py`). On the 12 three-phase blocks the flag's low nibble is `8 + +0x35 / 4`. **Inferred.** +0x35 encodes the phase the unit serves (`00` L1, `04` L2, `08` L3; `86`
 the 180-degree leg of a split-phase pair) and +0x37 is the unit's index in the system; `mk2vsc census` and
 `show` print them as `phase L2, unit 1`. The `00`/`03` index pair on the parallel file is one observation and
-is not explained. **Unknown.** What the flag's low nibble encodes on a single unit and on a parallel pair
-(`0` on all 8 such blocks), and whether `86` is the only split-phase value.
+is not explained.
+
+**Observed** in the corpus on the files contributed in mk2vsc-70 (`tests/test_claims.py`):
+
+| system | topology | +0x35 | +0x37 | flag +0x36 |
+|---|---|---|---|---|
+| E | two units, two-phase, 230 V | `00` / `04` (120°) or `00` / `08` (240°) | `00` / `01` | `f4` / `f5`, `e4` / `e5` |
+| F | single unit | `00` | `00` | `e0` |
+| G | three units, one per phase | `00` / `04` / `08` | `00` / `01` / `02` | `e8` / `e9` / `ea` |
+| H | six units, two per phase | `00` / `04` / `08`, each twice | `00`..`05`; +0x35 = 4 × (+0x37 mod 3) | `e8` / `e9` / `ea` |
+| I | two units, split phase, Quattro, format 1.30 | `00` / `c6` | `00` / `01` | `54` / `55` |
+
+**Observed.** On every device download and GUI export in the corpus (the files of Systems A to I) the flag's low
+nibble is `(phases − 1) << 2 | m`, where `phases` is the number of distinct phase bytes in the file and `m` is the
+unit index of the master of the block's phase, the lowest +0x37 among the blocks that share its +0x35. So `0`
+on a single unit, `4`/`5` on a two-phase or split-phase pair, `8`/`9`/`a` on three-phase systems, and on System
+H's six units the second unit on each phase carries its master's number. This reading is O1LER's (mk2vsc-70);
+it also gives the `0` seen on the single units and the parallel pair outside the corpus. The 240° file shows the
+number is the phase master's, not the L-phase: its L3 unit carries `5`. Our prepared files are excluded: some
+known-defective early grafts put both blocks in slot (`00`, 0).
+
+**Observed.** The high nibble is `e` or `f` on every format 1.33 block and `5` on both blocks of the format 1.30
+file (System I, bare). **Unknown.** What `5` means and what a 1.30 block with an assistant carries.
+
+**Observed.** `86` is not the only split-phase value: the System I Quattro's second unit carries `c6`.
 
 The synthetic three-phase fixtures (`fixtures/synthetic/`) carry these byte patterns on cloned corpus blocks,
 so the decoding has a test in the repository; they are not evidence for the pattern, the files above are.
@@ -369,7 +393,8 @@ it does not author record bodies; it removes records and reinstalls the system's
 * `BareSettingInfo` constant per firmware; `Mk2vscInfo` `"1.33"` on every file but System I's (`"1.30"`)
 * serial at +0x3a (+0x38 on the shorter header), a seven-digit firmware number at +0x1b, `3` at +0x13, `0x0180`
   directly before the settings; firmware 2729560 with bits 24..31 clear on every block of Systems A to D
-* assistant flag ∈ {f4, f5, e4, e5} with the low nibble tied to the slot bytes
+* assistant flag: low nibble `(phases − 1) << 2 | phase master's unit index` on every device download and GUI
+  export; high nibble `e`/`f` on format 1.33, `5` on the one 1.30 file; {f4, f5, e4, e5} on Systems A to D
 * a one-block file is the byte prefix of the two-block file up to the second block: the first block's pointer
   already equals its own end (tests/test_short_files.py, fixtures/synthetic/)
 * upload-form shift of exactly 10 bytes; setting 5 lies inside its schema range on every block under the
@@ -403,7 +428,7 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
 * settings 128..189 (0xffff on bare blocks; the GUI ESS install writes a value with low byte 1 and high byte 0 to 3 into 128, equal to 191; 129 to 189 stay 0xffff on every block we hold)
-* the flag's low nibble on single units and parallel pairs, the `00`/`03` unit index pair on the one parallel file, and whether `86` is the only split-phase phase byte (§3.1.1)
+* the `00`/`03` unit index pair on the one parallel file; the flag's high nibble `5` on format 1.30 (§3.1.1)
 * the firmware word's high byte (§3.3): meaning, and whether a device accepts a file that carries it
 * schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 2209 bytes on System I to 4001; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file
 * Quattro files (a second AC input): what setting 49 does on them. It reads 130 on both System I blocks and 0 on
