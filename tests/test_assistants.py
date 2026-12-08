@@ -5,14 +5,17 @@ from mk2vsc.units import unit_blocks
 from mk2vsc.assistants import parse_assistant_area
 
 
-def test_bare_blocks_have_the_empty_header(home_files):
-    for name, data in home_files.items():
+def test_bare_blocks_have_the_empty_header(good_files):
+    """free + body is 2816 on every block of Systems A to H, 4096 on the System I Quattro (docs/ASSISTANTS.md 1)."""
+    budgets = collections.defaultdict(set)
+    for name, data in good_files.items():
         for u in unit_blocks(RvmsFile.parse(data)):
             a = parse_assistant_area(u)
             if not u.has_assistant_flag:
                 assert a["kind"] in ("none", "container"), (name, u.serial, a)
                 if "free" in a:
-                    assert a["free_plus_used"] == 2816, (name, a)
+                    budgets[name.split("/")[0] == "system_i"].add(a["free_plus_used"])
+    assert budgets == {False: {2816}, True: {4096}}, budgets
 
 
 def test_free_space_counter_on_stub_blocks(good_files, manifest):

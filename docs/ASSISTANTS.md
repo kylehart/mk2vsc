@@ -30,13 +30,14 @@ docs/FIELDS.md). They are part of the settings array, not of the assistant recor
 
 | Block state | Area bytes (device form) | Meaning |
 |---|---|---|
-| bare | `00 00 ff 00 0b` (5 bytes) | length 0; free = 2816 |
+| bare | `00 00 ff 00 0b` (5 bytes) | length 0; free = 2816 (`ff 00 10`, 4096, on the Quattro) |
 | bare, older tool build | `06 00 a7 fe 00 00 57 01 ff fa 0a` | a 6-byte empty container carrying the signature `a7 fe 00 00 57 01`; free = 2810 |
 | stub | `40 00 a7 fe 00 00 57 01` + 0xff filler + `ff c0 0a` | the 64-byte empty container VEConfigure writes when it discards a transplanted assistant; free = 2752 |
 | ESS (GUI installed) | `c0 02` + 704 bytes, or `80 04` + 1152 bytes, then 72 bytes (Systems A to D) | one record per inverter; other lengths on other systems, see below |
 
 The free-space counter is 2816 (0x0b00) minus the body length on every bare, container and stub block
-in the corpus. On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold; the
+of Systems A to H, and 4096 (0x1000) minus the body length on the two bare blocks of the System I Quattro.
+On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold; the
 72-byte ESS tail (mostly 0xff, then `0e 00 8e 01 15 00 76 c4 e8 db ff 00 00`) is **not understood**.
 
 ## 2. The ESS records (CONFIRMED on Systems A to D)

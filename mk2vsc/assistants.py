@@ -5,7 +5,8 @@ The area starts right after setting 191 (+0x1d9 device form, +0x1e3 upload form)
 
     area := u16 length | body[length] | tail
 
-* Bare block (no assistant): length 0, then the 3 trailer bytes ``ff 00 0b`` (free-space counter 2816).
+* Bare block (no assistant): length 0, then the 3 trailer bytes ``ff 00 0b`` (free-space counter 2816; 4096,
+  ``ff 00 10``, on the one Quattro we hold).
 * ESS: one record per block.  On the split-phase pairs of Systems A to D the length is 704 or 1152 (one
   per inverter, by role), then a 72-byte tail, and the bodies are byte-identical across those systems
   except for a single primary/secondary flag byte; the GUI's upload form writes them compact (670 / 1102).
@@ -32,7 +33,7 @@ from .units import UnitBlock
 
 CONTAINER_SIG = b"\xa7\xfe\x00\x00\x57\x01"
 STUB_MAGIC = b"\x40\x00" + CONTAINER_SIG     # len 64 + signature, as it appears in the area
-BUDGET = 2816                                # free-space counter + body length on bare/container/stub blocks
+BUDGET = 2816                                # free-space counter + body length on bare/container/stub blocks (MultiPlus; 4096 on the Quattro)
 
 
 def parse_records(area: bytes):

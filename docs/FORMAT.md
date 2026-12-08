@@ -368,7 +368,8 @@ records of the other systems are in docs/ASSISTANTS.md 2; System I's bare blocks
 | GUI-installed ESS | `f5 ff` + a word with low byte 1 and high byte 0 to 3 (settings 190/191) \| `c0 02` + 704-byte body, or `80 04` + 1152-byte body, then a 72-byte tail | every working ESS install (one record per inverter; the pair holds one of each). Settings 128 and 191 read 1 or 0x0101, equal to each other on every GUI-authored block, set per inverter |
 
 **Observed.** On bare, container and stub blocks the tail is `ff` + u16, and that u16 plus the body length
-is always 2816. **Inferred.** The u16 is a remaining-space counter over a 2816-byte assistant budget.
+is 2816 on every block of Systems A to H and 4096 on both blocks of the System I Quattro. **Inferred.** The u16 is a remaining-space counter over an
+assistant budget that depends on the model (2816 bytes on MultiPlus and MultiPlus-II, 4096 on this Quattro).
 
 **Observed.** On device-form ESS blocks the 72-byte tail is `ff` padding followed by
 `0e 00 8e 01 15 00 <4 bytes> ff 00 00`, where the 4 bytes follow the record slot, not the inverter or the
@@ -400,8 +401,8 @@ it does not author record bodies; it removes records and reinstalls the system's
 * upload-form shift of exactly 10 bytes; setting 5 lies inside its schema range on every block under the
   shifted or unshifted offset (120 V on Systems A to D and I, 230 V on E to H), which is how the shift was pinned
 * save timestamp plausible on every device-form block
-* assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks; one record per block on every ESS
-  download, 704/1152 only on Systems A to D
+* assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks (4096 on the Quattro); one record per
+  block on every ESS download, 704/1152 only on Systems A to D
 * block order not stable; content identical by serial
 
 **Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 2 three-phase; four firmware
@@ -418,7 +419,7 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * +0x35 is the phase served and +0x37 the unit index (§3.1.1); the firmware number is the low 24 bits of the
   word at +0x1b (§3.3, one file)
 * the +0x4f stamp is the file-generation time and not an acceptance gate (tests/test_timestamp_not_a_gate.py)
-* the trailer u16 is a free-space counter over 2816 bytes
+* the trailer u16 is a free-space counter over a per-model budget (2816 bytes; 4096 on the Quattro)
 * the assistant body is a template per installation type and version
 
 **Unknown**
