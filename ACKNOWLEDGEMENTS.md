@@ -45,7 +45,7 @@ https://github.com/tomjnixon/mk2.py
   schemas (mk2vsc-72), the firmware-update download that holds two configurations
   (`ConcatenatedConfigurations`) and the block header two bytes shorter on format 1.30 (`UnitBlock.header_shift`). Their
   37 `.rvms` and `.rvsc` files are the corpus's Systems E to J, and their `.vsc` and `.vms` files are Systems K
-  and L (docs/FIXTURES.md).
+  and L, which `mk2vsc show` reads from their layouts (docs/FIXTURES.md, docs/FORMAT.md 6).
 - **jonrisby** (mk2vsc-70): reported that a block whose header is two bytes shorter (header word 2) was read twelve
   bytes too far on, returning wrong settings with valid checksums, with a reproduction on a synthetic fixture.
   The header layout check (`units.UnitBlock`, `UnsupportedLayout`, docs/FORMAT.md 3.1) is the fix.

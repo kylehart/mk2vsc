@@ -392,7 +392,71 @@ its version, not something compiled per unit.
 2-3 byte patterns) and contains recognisable parameter values (48.00 V, 10 %). `mk2vsc` reports the records;
 it does not author record bodies; it removes records and reinstalls the system's own earlier ones (`docs/ASSISTANTS.md` section 8).
 
-## 6. Observed / Inferred / Unknown, collected
+## 6. The `.vsc` and `.vms` files
+
+VEConfigure's File, Save writes a `.vsc`. VE.Bus System Configurator writes a `.vms` for the system and a `.vsc`
+for each unit. Neither is a VRM download, and mk2vsc never writes either. `mk2vsc show`, `validate` and `census`
+read them (`mk2vsc/vsc.py`). Every other command, and the writer, refuse a `.vsc` by name (`SavedSettingsFile`,
+docs/ERRORS.md). The layouts are O1LER's (mk2vsc-70). The evidence is the 18 files of Systems K and L
+(docs/FIXTURES.md), and tests/test_vsc.py asserts every Observed line below.
+
+### 6.1 `.vsc`
+
+**Observed.** The `.rvms` container and checksums, with three sections: `Mk2vscInfo` (format `1.33` on System K,
+`1.12` on System L), `BareSettingDataInfo` and `DatafileSection`. There is no serial and no `BareSettingData`
+block.
+
+| `BareSettingDataInfo` payload | Content | Status |
+|---|---|---|
+| +0x00 | u32 `2` | Observed |
+| +0x04 | u32 firmware: 2661556 on System K, 0 on the demo units of System L | Observed |
+| +0x14 (1.33), +0x10 (1.12) | header group, 9 bytes: units per phase, ?, unit mask, three zero bytes, phase byte, flag, unit index | Observed; on System L the same bytes as the unit's `.vms` record (§6.2) |
+| after the group | the rest of the header and the assistant area | Unknown |
+| end − 2304 | schema: 192 ten-byte records, as in `BareSettingInfo` | Observed: scale and offset equal System A's on 190 of the 192 records. The exceptions are 46, whose offset differs as on other 230 V units (mk2vsc-71), and 85 |
+| end − 384 | settings array, u16[192] | Observed: of every offset in the section, the one whose values best fit the file's own schema. 138/138 settings fit on System K and 136/138 on System L (74 and 85 fall outside), against 113 at the next-best offset |
+
+The flag's low nibble follows §3.1.1, `(phases − 1) << 2 | unit index`, and its high nibble is `f` in every `.vsc`.
+
+The `DatafileSection` payload is u32 `1`, u32 firmware, records of u16 key and f64 value, then u32 `9`,
+`VEDatafile` and one check byte.
+
+* **Observed:** the check byte makes the bytes after the leading u32 sum to 0 mod 256 in every file VEConfigure
+  wrote.
+* **Observed:** a key below 0x8000 is a setting id. Its value is the setting decoded with the file's own schema,
+  times a factor fixed per setting. The factor is the same in every file VEConfigure wrote, although the 12 V unit
+  and the demo units hold different raw values for 39 of those settings. It is 1 for 80 settings. Among them are 7
+  to 9, which come out in minutes (raw × 15, × 360 and × 60), 62, the period in ms, and 72, (raw + 1)/256. It is
+  1680 for the twelve voltage settings of these 12 V units, 60 for 23 settings (19 to 27, 31 to 35, 38 to 42, 53,
+  55, 67 and 69), 6 for charge current, 10 for setting 6, 2300 for six current settings (16, 28, 50 to 52 and 56),
+  and one value each for settings 12 (11445), 45 (26.714...), 47 (53) and 87 (-1000). A setting that decodes to 0
+  gives no factor (8 of the 135 below 190).
+* **Unknown:** what the factors other than 1 mean, and the keys from 0x8000 (35 on System K, 38 on System L;
+  O1LER infers checkbox and selector states).
+
+**What the contributor's A/B test shows, and what it does not.** O1LER changed setting 4 in the settings array of
+a saved file (31 → 25, `test_a`). Separately, they changed key 4 in its `DatafileSection` (186 → 120, `test_b`).
+They fixed each section checksum and report that VEConfigure showed 25 A for `test_a` and 31 A for `test_b`. The
+tests confirm that each file differs from the saved one only at those bytes and that section's checksum. `test_b`
+leaves the `DatafileSection` check byte as it was, so its result cannot tell "VEConfigure ignores this section"
+from "VEConfigure rejected the section as corrupt and used the settings array". We have not run VEConfigure on any
+of these files. mk2vsc does not edit `.vsc` files, so neither reading changes what it does.
+
+### 6.2 `.vms`
+
+**Observed.** A `.vms` is not a section file. It is a 14-byte header, one 54-byte record per unit, then u32 `4`,
+`VE.Bus configuration file` and one check byte, which makes all the bytes sum to 0 mod 256.
+
+| Offset | Content | Status |
+|---|---|---|
+| header +0x01 | phase mode of L2 and L3: `00` fixed, `01` floating, `02` floating with return to the original phase | Observed: matches the contributor's file names, and the mode bits (6–7) of the phase byte in the non-L1 units' `.vsc` |
+| header, other bytes | `02` or `04` at +0x00 on the split- and three-phase files, constants, and a word that changes with the mode | Unknown |
+| record +0x00 | u32 unit id; the name at +0x1e (u8 length 9) is `$` and the id in hex | Observed |
+| record +0x09 | the header group, as in the `.vsc` | Observed: equal to the unit's `.vsc` header group, matched by unit index. Two differences: the flag's high nibble is `e` here and `f` in the `.vsc`, and on the split-phase floating sets the phase byte stays `06` here while the `.vsc` carries `86` or `c6` |
+| other record bytes | | Unknown |
+
+A `.vms` saved before the units were linked (`split_unconfigured`) lists both units at L1 with unit index 0.
+
+## 7. Observed / Inferred / Unknown, collected
 
 **Observed** (asserted by tests on every good fixture)
 
@@ -410,6 +474,7 @@ it does not author record bodies; it removes records and reinstalls the system's
 * assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks (4096 on the Quattro); one record per
   block on every ESS download, 704/1152 only on Systems A to D
 * block order not stable; content identical by serial
+* the `.vsc` and `.vms` layouts of §6, on the 18 files of Systems K and L
 
 **Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 2 three-phase; four firmware
 families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/QA.md)
@@ -441,6 +506,8 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * Quattro files (a second AC input): what setting 49 does on them. It reads 130 on both System I blocks and 0 on
   every other block (tests/test_claims.py); one file outside the corpus populates it on a single unit
 * whether the GX checks the section checksum before writing (untested on hardware by anyone we know of)
+* in a `.vsc`: the header after the group, the assistant area, the `DatafileSection` factors and its keys from
+  0x8000, and whether VEConfigure reads or checks that section; in a `.vms`: the bytes §6.2 marks Unknown
 
 If you hold a file outside our envelope, `mk2vsc validate` and `mk2vsc census` on it are the most useful
 contributions you can make; see `CONTRIBUTING.md` and docs/donate.md.

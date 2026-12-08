@@ -17,8 +17,8 @@ Every corpus test in `tests/` runs against the real files except the malformed a
 
 It also holds 18 files that are not VRM downloads, attached to mk2vsc-70 by the same contributor: twelve
 VEConfigure settings files (`.vsc`) and six VE.Bus System Configurator files (`.vms`), as Systems K and L (below).
-The download readers and the writer refuse a `.vsc` by name (`SavedSettingsFile`, docs/ERRORS.md), and the
-corpus tests do not run on these files.
+The download readers refuse them, and `mk2vsc/vsc.py` reads them, read-only; tests/test_vsc.py runs on them and
+the corpus tests do not.
 
 ## Where the files come from
 
@@ -66,7 +66,7 @@ byte-identical to another and is kept once (its manifest entry says which).
 
 | system | files | what they are | firmware | format |
 |---|---|---|---|---|
-| System K | 3 `.vsc` | one MultiPlus 12/800 saved by VEConfigure (`saved_by_veconfigure`), and two copies the contributor edited by hand to see which copy of the settings VEConfigure loads: `test_a` (setting 4 in the settings array) and `test_b` (key 4 in the `DatafileSection`, check byte not updated) | 2661556 | 1.33 |
+| System K | 3 `.vsc` | one MultiPlus 12/800 saved by VEConfigure (`saved_by_veconfigure`), and two copies the contributor edited by hand to see which copy of the settings VEConfigure loads: `test_a` (setting 4 in the settings array) and `test_b` (key 4 in the `DatafileSection`, check byte not updated; docs/FORMAT.md 6.1) | 2661556 | 1.33 |
 | System L | 6 `.vms`, 9 `.vsc` | VE.Bus System Configurator with demo units: split-phase sets in fixed, floating and floating-with-return mode, an unlinked split-phase `.vms`, and three-phase sets in fixed and floating mode, each `.vms` with the `.vsc` of its units | 0 (demo units) | 1.12 |
 
 ## Classification

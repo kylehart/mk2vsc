@@ -14,7 +14,11 @@ KEY_SETTINGS = [2, 3, 4, 5, 6, 11, 54, 58, 62, 64, 65]
 
 def census_text(data: bytes, name: str) -> Tuple[str, bool]:
     """``(text, ok)``: the block ``mk2vsc census`` prints for one file.  ``ok`` is False when the file does not
-    parse, a checksum fails, the schema is unusable, a block is misaligned, or there is no inverter block."""
+    parse, a checksum fails, the schema is unusable, a block is misaligned, or there is no inverter block.  A ``.vsc``
+    or ``.vms`` gets its own block (``vsc.census_text``)."""
+    from . import vsc
+    if vsc.kind_of(data) != "rvms":
+        return vsc.census_text(data, name)
     try:
         f = RvmsFile.parse(data)
         check_layout(f)

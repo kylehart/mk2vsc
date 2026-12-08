@@ -100,7 +100,7 @@ def test_systems_a_to_d_are_120_v_inverters(home_files):
 
 
 def test_contributed_systems_output_voltage(good_files):
-    """230 V on Systems E to H, 120 V on the System I Quattro (docs/FORMAT.md 6)."""
+    """230 V on Systems E to H, 120 V on the System I Quattro (docs/FORMAT.md 7)."""
     for name, u in _units(good_files):
         system = name.split("/")[0]
         if system in ("system_e", "system_f", "system_g", "system_h"):

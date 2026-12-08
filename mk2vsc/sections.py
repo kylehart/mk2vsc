@@ -124,13 +124,15 @@ class SavedSettingsFile(RvmsParseError):
 
     Raised by ``RvmsFile.parse`` when the file carries a ``BareSettingDataInfo`` section.  A ``.vsc`` uses the same
     container, but one unit's header, schema and settings sit in that one section, with no serial and no
-    ``BareSettingData`` block.  The ``.rvms`` readers and the writer refuse it by name.
+    ``BareSettingData`` block (docs/FORMAT.md 6).  The ``.rvms`` readers and the writer refuse it by name;
+    ``mk2vsc.vsc`` reads it, read-only.
     """
 
     def __init__(self):
         super().__init__("the file is a VEConfigure settings file (.vsc): one unit's settings in a BareSettingDataInfo "
-                         "section, not the BareSettingData blocks of a VRM download. mk2vsc reads and edits VRM "
-                         "downloads only; see docs/ERRORS.md, SavedSettingsFile.")
+                         "section, not the BareSettingData blocks of a VRM download. mk2vsc reads it with `mk2vsc "
+                         "show` and `mk2vsc validate` (read-only) and edits only VRM downloads; see docs/ERRORS.md, "
+                         "SavedSettingsFile.")
 
     def __reduce__(self):
         return (SavedSettingsFile, ())

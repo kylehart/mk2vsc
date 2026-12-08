@@ -296,7 +296,8 @@ def test_slot_is_the_phase_and_unit_bytes(good_files):
 
 
 def test_phase_labels_cover_the_observed_values_and_nothing_else():
-    assert PHASE_LABELS == {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x86: "L2 (split-phase)", 0xC6: "L2 (split-phase)"}
+    assert PHASE_LABELS == {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x06: "L2 (split-phase)", 0x86: "L2 (split-phase)",
+                            0xC6: "L2 (split-phase)", 0x84: "L2", 0x88: "L3"}
     f = RvmsFile.parse(_read(SINGLE_SOURCE))
     assert sorted(u.phase_label for u in unit_blocks(f)) == ["L1", "L2 (split-phase)"]
     assert sorted(u.unit_index for u in unit_blocks(f)) == [0, 1]

@@ -227,9 +227,12 @@ tool with it.
   format versions 1.30 to 1.33; 12 V and 48 V; 120 V and 230 V) parse, validate, align and round-trip with
   the same code; the aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.
   No live upload of an edited single-unit or three-phase file has been made.
-* Not covered: VictronConnect settings files (`.vsc`, any product), VEConfigure's local `.vsc` save,
-  VE.Bus Quick Configure files, and installations configured only over an MK3 cable with no GX. There is no
-  sample and no specification for any of those here.
+* Read only: VEConfigure's local `.vsc` save and VE.Bus System Configurator's `.vms` (`mk2vsc show`,
+  `validate`, `census`; docs/FORMAT.md 6), checked on one 12 V MultiPlus and the System Configurator's demo
+  units. No command edits them.
+* Not covered: VictronConnect settings files (`.vsc`, any product), VE.Bus Quick Configure files, and
+  installations configured only over an MK3 cable with no GX. There is no sample and no specification for
+  any of those here.
 * A file whose `BareSettingInfo` or `BareSettingData` payload is shorter than the layout we read (another
   firmware or tool build) is refused as `SectionTooShort`, naming the section and the byte counts
   (docs/ERRORS.md); every file seen so far carries the 192-record schema.

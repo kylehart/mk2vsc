@@ -254,8 +254,18 @@ def render_summary(cfg: Config, include_unknown: bool = False) -> str:
             lines.append(f"    {align_check(u, schema).summary}")
             for hit in at_limits(u, schema):
                 notes[(s, hit.field.id)] = hit.message
+    lines.extend(settings_table(fields, units, notes, include_unknown, schema))
+    return "\n".join(lines)
+
+
+def settings_table(fields: Dict[int, Field], units, notes: Dict[Tuple[str, int], str], include_unknown: bool,
+                   schema) -> List[str]:
+    """The grouped settings rows, legend and self-check notes of ``show``: one column per entry of ``units``
+    (anything with ``setting(id)``), in key order."""
+    lines: List[str] = []
+    serials = sorted(units)
     conf_mark = {CONFIRMED: "", HIGH: "", MEDIUM: "  ?", "LOW": "  ??", "UNKNOWN": "  ???"}
-    width = max(len(s) for s in serials)
+    width = max((len(s) for s in serials), default=0)
     for title, names in GROUPS:
         rows = []
         for n in names:
@@ -290,4 +300,4 @@ def render_summary(cfg: Config, include_unknown: bool = False) -> str:
         lines.append("  Self-checks: 'alignment' = do the values fall inside the ranges the file's own schema declares "
                      "(if not, do not trust the numbers); 'at minimum/maximum of allowed range' = a physical setting "
                      "typed as the extreme value VEConfigure accepts, which is not the default.")
-    return "\n".join(lines)
+    return lines
