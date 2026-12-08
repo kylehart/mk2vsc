@@ -21,7 +21,8 @@ import pytest
 
 import mk2vsc
 from mk2vsc.sections import RvmsFile, Section, RvmsParseError, SectionTooShort, MAGIC, SECTION_MK2, SECTION_INFO, SECTION_DATA
-from mk2vsc.units import unit_blocks, check_layout, MIN_PAYLOAD_DEVICE
+from mk2vsc.units import (unit_blocks, check_layout, MIN_PAYLOAD_DEVICE, PREFIX_LEN, HEADER_WORD, OFF_SERIAL_LEN,
+                          OFF_SERIAL, SERIAL_LEN, OFF_BLOB, UPLOAD_BLOB_PREFIX, SETTINGS_LEN_WORD)
 from mk2vsc.schema import parse_schema, schema_of, SCHEMA_LEN, HEADER_LEN, RECORD_LEN
 from mk2vsc.align import check as align_check
 from mk2vsc.census import census_text
@@ -177,12 +178,17 @@ def test_constants_are_the_literal_boundaries():
 
 
 def _block_payload(n: int, upload_form: bool = False) -> bytes:
-    """An all-zero block payload of ``n`` bytes; ``upload_form`` puts non-zero bytes where the GUI blob sits
-    (raw +0x45..+0x4e is payload index 50..59, the name and pointer being the 19 bytes before the payload)."""
-    p = bytearray(n)
+    """A block payload of ``n`` bytes with a header that passes ``UnitBlock``'s layout check (header word, serial,
+    form marker, settings length word) and zeros elsewhere; ``upload_form`` puts the GUI blob at +0x45.  Raw
+    offsets count from the name start, the name and pointer being the 19 bytes before the payload."""
+    raw = bytearray(PREFIX_LEN + n)
+    struct.pack_into("<I", raw, 0x13, HEADER_WORD)
+    struct.pack_into("<H", raw, OFF_SERIAL_LEN, SERIAL_LEN)
+    raw[OFF_SERIAL: OFF_SERIAL + SERIAL_LEN] = b"HQ0000A0001"
     if upload_form:
-        p[50:60] = b"\x01" * 10
-    return bytes(p)
+        raw[OFF_BLOB: OFF_BLOB + len(UPLOAD_BLOB_PREFIX)] = UPLOAD_BLOB_PREFIX
+    struct.pack_into("<H", raw, (0x63 if upload_form else 0x59) - 2, SETTINGS_LEN_WORD)
+    return bytes(raw[PREFIX_LEN:])
 
 
 @pytest.mark.parametrize("n,upload_form,needed", [

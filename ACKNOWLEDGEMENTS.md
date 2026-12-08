@@ -37,6 +37,12 @@ https://github.com/tomjnixon/mk2.py
 - Independent naming of setting 70 as the Virtual Switch SoC limit, corroborating our correction. No
   code was imported (their licence is GPL-3; nothing here derives from it).
 
+## Contributors
+
+- **jonrisby** (mk2vsc-70): reported that a block whose header is two bytes shorter (header word 2) was read twelve
+  bytes too far on, returning wrong settings with valid checksums, with a reproduction on a synthetic fixture.
+  The header layout check (`units.UnitBlock`, `UnsupportedLayout`, docs/FORMAT.md 3.1) is the fix.
+
 ## Victron Energy
 - "Interfacing with VE.Bus products, MK2 Protocol 3.14": the names of settings 0 to 65 and of the flag
   bits, and the definition of `CommandGetSettingInfo` that our `BareSettingInfo` schema matches.

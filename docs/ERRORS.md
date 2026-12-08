@@ -207,6 +207,21 @@ issue with the message and the `validate` output; if you can share the file, it 
 everyone (CONTRIBUTING.md, "Files from hardware we do not have"). Confidence: the layout is Observed on
 our corpus only; other layouts are Unknown (docs/FORMAT.md section 6).
 
+### UnsupportedLayout  "BareSettingData (inverter block N): <check>; found <bytes>"
+
+The file's sections and checksums are fine, but an inverter block's header is not one mk2vsc has read: the
+header word at +0x13 is not 3, the 11-character serial is not at +0x3a, +0x45 holds neither ten zero bytes nor
+the GUI blob, or `0x0180` is not directly before the settings array (docs/FORMAT.md 3.1, "The layout check").
+The message names the block, the check that failed and what the block holds there. `show`, `census`, `check`,
+`verify`, `diagnose` (status `unparseable`), `mk2vsc.load` and `decode_bytes` refuse the file with it;
+`validate` still reports the container and checksums. The class is `mk2vsc.UnsupportedLayout`, a
+`RvmsParseError`.
+
+Device state: nothing written; mk2vsc only read the file. What it means: the file comes from a firmware, product
+or tool build whose block header differs from every one we hold, so mk2vsc cannot place the settings array and
+will not guess. What to do: run `mk2vsc validate` on it and open a "fixture wanted" issue with the message; a
+shared file names the layout for everyone. Confidence: the four checks are Observed on every block we hold.
+
 ## Quick table
 
 | Message | Written? | First action | Confidence |
@@ -224,3 +239,4 @@ our corpus only; other layouts are Unknown (docs/FORMAT.md section 6).
 | "switch as group" | n/a | set grid code first | observed + documented |
 | "not all assistants configured" | n/a | finish the wizard | observed |
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
+| UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |
