@@ -26,7 +26,7 @@ Removing an assistant, or reinstalling one from an earlier download of the same 
 system that never had one is unproven (``mk2vsc.experimental``).  Read docs/SAFETY.md before uploading anything.
 """
 from .sections import (RvmsFile, Section, RvmsParseError, SectionTooShort, UnsupportedLayout, ConflictingSchemas,
-                       ConcatenatedConfigurations, SavedSettingsFile, sum32_le, scan_unit_blocks)
+                       ConcatenatedConfigurations, SavedSettingsFile, NoInverterBlocks, sum32_le, scan_unit_blocks)
 from .units import UnitBlock, unit_blocks, units_by_serial, check_layout
 from .fields import FIELDS, BY_ID, BY_NAME, ALIASES, lookup, Field
 from .decode import decode_file, decode_bytes
@@ -40,7 +40,7 @@ from .parity import (ParityMismatch, ParityNotComparable, ParityReport, ParityDi
 __version__ = "0.10.0"
 __all__ = [
     "load", "loads", "verify", "Config", "Unit",
-    "RvmsFile", "Section", "RvmsParseError", "SectionTooShort", "UnsupportedLayout", "ConflictingSchemas", "ConcatenatedConfigurations", "SavedSettingsFile",
+    "RvmsFile", "Section", "RvmsParseError", "SectionTooShort", "UnsupportedLayout", "ConflictingSchemas", "ConcatenatedConfigurations", "SavedSettingsFile", "NoInverterBlocks",
     "sum32_le", "scan_unit_blocks",
     "UnitBlock", "unit_blocks", "units_by_serial", "check_layout",
     "FIELDS", "BY_ID", "BY_NAME", "ALIASES", "lookup", "Field",

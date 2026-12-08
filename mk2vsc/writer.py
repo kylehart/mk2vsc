@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from .sections import RvmsFile, SECTION_MK2
-from .units import units_by_serial, unit_blocks, SPLIT_PHASE_PAIR_SLOTS
+from .units import units_by_serial, unit_blocks, check_layout, SPLIT_PHASE_PAIR_SLOTS
 from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED, fitted
 from .assistants import parse_assistant_area
 from .schema import schema_of, nominal_voltage
@@ -185,6 +185,7 @@ def _prepare(data: bytes):
     if not f.all_checksums_ok:
         bad = [n for n, *_ , ok in f.checksum_report() if not ok]
         raise WriteRefused(f"input file has invalid checksums in {bad}; refusing to build on a corrupt base")
+    check_layout(f)
     by_serial = units_by_serial(f)
     schema = schema_of(f)
     return (f, by_serial, schema, preflight(by_serial, schema))

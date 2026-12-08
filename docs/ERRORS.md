@@ -265,6 +265,17 @@ schemas; we have seen two schemas in one file only with identical records. What 
 it and attach the file to mk2vsc-72; a file with differing schemas is the evidence that would show how blocks
 map to schemas. Confidence: the refusal is tested on a file built from a corpus download.
 
+### NoInverterBlocks  "the file carries no BareSettingData section, so it holds no inverter's settings ..."
+
+The file's sections parse, but none of them is an inverter block (`BareSettingData`), so there are no settings to
+read or check. `show`, `census`, `check`, `verify`, `edit`, `diagnose` (status `unparseable`), `history`, `mk2vsc.load`
+and `decode_bytes` refuse it with this message; `validate` still reports the container and checksums ("0
+inverters"). The class is `mk2vsc.NoInverterBlocks`, a `RvmsParseError`.
+
+Device state: nothing written; mk2vsc only read the file. What it means: no download we hold lacks a block; a file
+cut short or assembled by hand can. What to do: download the configuration again from VRM. Confidence: the refusal
+is tested on a corpus download with its blocks removed and on a file of the magic header alone.
+
 ## Quick table
 
 | Message | Written? | First action | Confidence |
@@ -284,5 +295,6 @@ map to schemas. Confidence: the refusal is tested on a file built from a corpus 
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
 | ConcatenatedConfigurations (mk2vsc) | no (read only) | download again after the firmware update | one example held |
 | ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
+| NoInverterBlocks (mk2vsc) | no (read only) | download again from VRM | no download held lacks a block |
 | SavedSettingsFile (mk2vsc) | no (read only) | `mk2vsc show` reads it; edit a VRM download instead | twelve `.vsc` files held |
 | UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |

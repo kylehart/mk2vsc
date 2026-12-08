@@ -119,6 +119,22 @@ class ConcatenatedConfigurations(RvmsParseError):
         return (ConcatenatedConfigurations, (self.starts,))
 
 
+class NoInverterBlocks(RvmsParseError):
+    """The file's sections parse, but none is a ``BareSettingData`` block, so it holds no inverter's settings.
+
+    Raised by ``units.check_layout``, so every reader that reports or judges settings refuses the file by name
+    instead of printing an empty table or passing a check over zero inverters; ``validate`` still reports the
+    container and its checksums.
+    """
+
+    def __init__(self):
+        super().__init__("the file carries no BareSettingData section, so it holds no inverter's settings to read or "
+                         "check; see docs/ERRORS.md, NoInverterBlocks.")
+
+    def __reduce__(self):
+        return (NoInverterBlocks, ())
+
+
 class SavedSettingsFile(RvmsParseError):
     """The file is a VEConfigure settings file (``.vsc``), not a VRM download.
 
