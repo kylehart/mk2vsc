@@ -83,6 +83,15 @@ negative scale (a divisor) and `(raw + offset) * scale` for a positive one (a un
 value outside the device's own min/max. 189 of the 190 bounded settings (0 to 189) in the corpus lie inside their range; the
 exception is the flags register, whose "max" (0x6ffc) is the mask of settable bits.
 
+Each file carries its own schema, and the records differ between firmware: setting 46 (highest acceptable
+mains voltage) has offset +100 on the 120 V units of Systems A to D and +200 on the 230 V units attached to
+mk2vsc-70. For every setting at MEDIUM confidence or above that is not a flag register, mk2vsc decodes and encodes
+with the offset in the file's own record (`fields.fit`, `fields.fields_of`); the table below shows the Systems A
+to D values. The scale is checked rather than taken: where a file's record contradicts the scale mk2vsc decodes
+with, `show` marks the value `!`, `decode` adds `schema_mismatch`, and the writer refuses to edit the setting. No
+schema we hold contradicts one. LOW and UNKNOWN settings keep their fixed decode (setting 71, for one, is centred
+on 32768 though its record's offset is 0).
+
 What the schema settles on its own: the durations in the Virtual Switch block are `raw - 1` (in seconds
 or minutes), charge efficiency is `(raw + 1) / 256`, setting 62 is the output frequency stored as a period
 (41667 / 2500 = 16.667 ms = 60 Hz, range 45 to 65 Hz), settings 63 and 71 are signed values centred on
@@ -202,7 +211,7 @@ the assistant area follows (docs/FORMAT.md §5).
 | 43 | +0x0af | `vs_minimum_on_time` | `EPROM_vsMinimumOnTime` | vsMinimumOnTime | Virtual switch › VS options › Do not switch off within N minutes from switch on | u16 | min | HIGH | Virtual Switch (relay mode): minimum on time, minutes; 0 = no minimum. | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13; schema 0 to 1200, offset 0. | 0 | default 0; 0 to 1200 |
 | 44 | +0x0b1 | `mains_lowest_acceptable_V` | `EPROM_UMains2LowForFine` | Lowest acceptable UMains | Grid › Transfer switch › AC low disconnect (probable) | u16 | V | HIGH | Lowest AC input voltage accepted. | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13; 90 V here. | 90 | default 90; 90 to 120 |
 | 45 | +0x0b3 | `mains_low_hysteresis_V` | `EPROM_UMains2LowForFineHysterese` | Hysteresis for parameter 44 |  | u16 | V | HIGH | Hysteresis on the low mains limit. | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13 | 7 | default 7; 1 to 15 |
-| 46 | +0x0b5 | `mains_highest_acceptable_V` | `EPROM_UMains2High` | Highest acceptable UMains | Grid › Transfer switch › AC high disconnect (probable) | u16 | V | HIGH | Highest AC input voltage accepted; stored minus 100 (raw 40 = 140 V, schema 120 to 140 V). | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13; device schema (BareSettingInfo = CommandGetSettingInfo records): offset +100. | 40 | default 140; 120 to 140 |
+| 46 | +0x0b5 | `mains_highest_acceptable_V` | `EPROM_UMains2High` | Highest acceptable UMains | Grid › Transfer switch › AC high disconnect (probable) | u16 | V | HIGH | Highest AC input voltage accepted, stored minus the schema's offset: +100 on the 120 V units here (raw 40 = 140 V, range 120 to 140 V), +200 on 230 V units (raw 70 = 270 V, range 230 to 270 V). | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13; device schema (BareSettingInfo = CommandGetSettingInfo records): offset +100 on firmware 2729560; +200 on the 230 V downloads attached to mk2vsc-70 (mk2vsc-71). | 40 | default 140; 120 to 140 |
 | 47 | +0x0b7 | `mains_high_hysteresis_V` | `EPROM_UMains2HighHysterese` | Hysteresis for parameter 46 |  | u16 | V | HIGH | Hysteresis on the high mains limit. | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13 | 5 | default 5; 1 to 15 |
 | 48 | +0x0b9 | `assist_current_boost_factor` | `EPROM_AssistBoostFactor` | Assist current boost factor | Inverter › PowerAssist › Assist current boost factor | u16 / 16 |  | HIGH | PowerAssist boost factor: raw / 16 (32 = 2.0; schema 0.25 to 3.5). | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13; device schema (BareSettingInfo = CommandGetSettingInfo records): scale -16. | 32 | default 2; 0.25 to 3.5 |
 | 49 | +0x0bb | `ac2_input_limit_A` | `EPROM_IMainsLimitAC1` | IMainsLimit (AC2) |  | u16 / 10 | A | HIGH | AC input 2 current limit (Quattro). | Victron 'Interfacing with VE.Bus products - MK2 Protocol 3.14' section 7.3.13; schema unused on this MultiPlus. | 0 | unused |

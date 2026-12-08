@@ -17,7 +17,7 @@ from typing import Dict, List, Tuple
 
 from .sections import RvmsFile, RvmsParseError
 from .units import unit_blocks, units_by_serial, check_layout
-from .fields import BY_ID
+from .fields import fields_of
 from .assistants import parse_assistant_area
 
 
@@ -98,14 +98,15 @@ def changes(snaps: List[Snapshot]) -> List[Change]:
                                   a.path.split("/")[-1], b.path.split("/")[-1], "n/a", b, a))
                 continue
             ua, ub = units_by_serial(a.file), units_by_serial(b.file)
+            fa, fb = fields_of(a.file), fields_of(b.file)
             for serial in system:
                 x, y = ua[serial], ub[serial]
                 sx, sy = x.settings(), y.settings()
                 for sid, (p, q) in enumerate(zip(sx, sy)):
                     if p != q:
-                        f = BY_ID.get(sid)
+                        f, g = fa.get(sid), fb.get(sid)
                         out.append(Change(system, serial, f.name if f else f"setting_{sid}",
-                                          f.decode(p) if f else p, f.decode(q) if f else q,
+                                          f.decode(p) if f else p, g.decode(q) if g else q,
                                           f.confidence if f else "UNKNOWN", b, a))
                 ka, kb = parse_assistant_area(x)["summary"], parse_assistant_area(y)["summary"]
                 if ka != kb:

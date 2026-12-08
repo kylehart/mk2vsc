@@ -24,7 +24,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 from .sections import RvmsFile
 from .units import units_by_serial, unit_blocks
-from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED
+from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED, fitted
 from .assistants import parse_assistant_area
 from .schema import schema_of, nominal_voltage
 
@@ -64,12 +64,15 @@ def set_settings(data: bytes, changes: Iterable[Tuple[Optional[str], object, obj
     """
     f, by_serial, schema, nominal = _prepare(data)
     volt_scale = nominal / 48.0          # Field.lo/hi are written for a 48 V system; DC voltage bounds scale with nominal
+    fields = fitted(schema)               # offsets from this file's own schema (mk2vsc-71)
     payloads = [s.payload for s in f.sections]
     edits: List[Edit] = []
     touched_sections = set()
     for serial, name, value in changes:
-        fld = lookup(name)
+        fld = fields[lookup(name).id]
         _refuse_locked(fld)
+        if fld.schema_mismatch:
+            raise WriteRefused(f"{fld.name}: {fld.schema_mismatch}; mk2vsc does not encode a value it cannot decode")
         if fld.confidence not in (CONFIRMED, HIGH) and not allow_unverified:
             raise WriteRefused(f"{fld.name} is {fld.confidence}; pass allow_unverified=True to edit it anyway")
         if fld.bits is not None:

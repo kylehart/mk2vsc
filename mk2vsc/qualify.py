@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .sections import RvmsFile
 from .units import units_by_serial, check_layout
-from .fields import lookup, FIELDS, CONFIRMED, HIGH
+from .fields import lookup, FIELDS, CONFIRMED, HIGH, fitted
 from .schema import schema_of
 from .align import check as align_check
 from .limits import at_limits
@@ -78,6 +78,7 @@ def qualify_bytes(data: bytes, intent: Intent) -> Tuple[bool, List[Tuple[str, st
     except Exception as e:  # noqa: BLE001
         schema = None
         results.append(("WARN", f"device schema (BareSettingInfo) not parsed: {e}; alignment and range checks skipped"))
+    fields = fitted(schema)
     for u in units.values():
         if schema is not None:
             al = align_check(u, schema)
@@ -100,7 +101,7 @@ def qualify_bytes(data: bytes, intent: Intent) -> Tuple[bool, List[Tuple[str, st
             agree_names.append(lookup(extra).name)
     if intent.require_agreement and len(units) > 1:
         for name in agree_names:
-            fld = lookup(name)
+            fld = fields[lookup(name).id]
             vals = {s: fld.decode(u.setting(fld.id)) for s, u in units.items()}
             if len(set(vals.values())) > 1:
                 detail = ", ".join(f"{s}={v}" for s, v in vals.items())
@@ -110,7 +111,7 @@ def qualify_bytes(data: bytes, intent: Intent) -> Tuple[bool, List[Tuple[str, st
                 else:
                     results.append(("WARN", f"{name}: inverters differ ({detail}) -- not required to match, but check it is intended"))
     for name, target in intent.settings.items():
-        fld = lookup(name)
+        fld = fields[lookup(name).id]
         bad = []
         for s, u in units.items():
             v = fld.decode(u.setting(fld.id))

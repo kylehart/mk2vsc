@@ -24,7 +24,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 from .sections import RvmsFile
 from .units import UnitBlock, units_by_serial, check_layout, high_byte_note
-from .fields import lookup, FIELDS, Field, CONFIRMED, HIGH, MEDIUM, ALIASES, format_value
+from .fields import lookup, Field, CONFIRMED, HIGH, MEDIUM, ALIASES, format_value, fitted, fields_of
 from .writer import set_settings, WriteRefused, Edit
 from .diff import diff_bytes, FileDiff, render as render_diff
 from .qualify import Intent, qualify_bytes
@@ -52,14 +52,20 @@ _GROUPED = {n for _, names in GROUPS for n in names}
 
 
 class Unit:
-    """Read-only view of one inverter's settings, by field name, alias, or ID."""
+    """Read-only view of one inverter's settings, by field name, alias, or ID.  ``fields`` is the field table
+    fitted to the file's own schema (``fields.fields_of``); without it the fixed table is used."""
 
-    def __init__(self, block: UnitBlock):
+    def __init__(self, block: UnitBlock, fields: Optional[Dict[int, Field]] = None):
         self._b = block
+        self._fields = fields if fields is not None else fitted(None)
         self.serial = block.serial
 
+    def field(self, key) -> Field:
+        """The field as this file decodes it (offset from the file's own schema)."""
+        return self._fields[lookup(key).id]
+
     def __getitem__(self, key) -> object:
-        f = lookup(key)
+        f = self.field(key)
         return f.decode(self._b.setting(f.id))
 
     def get(self, key, default=None):
@@ -85,7 +91,7 @@ class Unit:
 
     def as_dict(self, include_unknown: bool = False) -> Dict[str, object]:
         out: Dict[str, object] = {}
-        for f in FIELDS:
+        for f in self._fields.values():
             if f.id >= 190:
                 continue
             if f.confidence in (CONFIRMED, HIGH, MEDIUM) or include_unknown:
@@ -111,7 +117,9 @@ class Config:
 
     @property
     def units(self) -> Dict[str, Unit]:
-        return {s: Unit(u) for s, u in units_by_serial(self.file).items()}
+        f = self.file
+        fields = fields_of(f)
+        return {s: Unit(u, fields) for s, u in units_by_serial(f).items()}
 
     def __getitem__(self, serial: str) -> Unit:
         return self.units[serial]
@@ -216,7 +224,7 @@ def _fmt(f: Field, raw: int) -> str:
     if f.bits:
         on = [f.bits[b] for b in f.bits if raw & (1 << b)]
         return f"0x{raw:04x}" + (f"  ({'; '.join(on)})" if on else "")
-    return format_value(v, f.unit)
+    return format_value(v, f.unit) + (" !" if f.schema_mismatch else "")
 
 
 def render_summary(cfg: Config, include_unknown: bool = False) -> str:
@@ -229,6 +237,7 @@ def render_summary(cfg: Config, include_unknown: bool = False) -> str:
         schema = schema_of(f)
     except Exception:  # noqa: BLE001  (no usable BareSettingInfo: show values without the self-checks)
         schema = None
+    fields = fitted(schema)
     notes: Dict[Tuple[str, int], str] = {}
     for s in serials:
         u = units[s]
@@ -244,7 +253,7 @@ def render_summary(cfg: Config, include_unknown: bool = False) -> str:
     for title, names in GROUPS:
         rows = []
         for n in names:
-            fld = lookup(n)
+            fld = fields[lookup(n).id]
             if fld.confidence not in (CONFIRMED, HIGH, MEDIUM) and not include_unknown:
                 continue
             vals = [_fmt(fld, units[s].setting(fld.id)) for s in serials]
@@ -259,7 +268,7 @@ def render_summary(cfg: Config, include_unknown: bool = False) -> str:
             lines.append(f"  {title}")
             lines.extend(rows)
     if include_unknown:
-        rest = [x for x in FIELDS if x.name not in _GROUPED and x.id < 190 and x.confidence != "UNKNOWN"]
+        rest = [x for x in fields.values() if x.name not in _GROUPED and x.id < 190 and x.confidence != "UNKNOWN"]
         lines.append("  Other named settings (below HIGH confidence; reserved and grid-code slots omitted)")
         for fld in rest:
             vals = [_fmt(fld, units[s].setting(fld.id)) for s in serials]
@@ -267,6 +276,10 @@ def render_summary(cfg: Config, include_unknown: bool = False) -> str:
                         + conf_mark.get(fld.confidence, ""))
     lines.append("  Legend: ? = MEDIUM confidence, ?? = LOW, ??? = UNKNOWN; no mark = CONFIRMED/HIGH. "
                  "Names are what `mk2vsc edit` takes; `--all` shows every setting.")
+    mismatched = sorted({fld.name for fld in fields.values() if fld.schema_mismatch})
+    if mismatched:
+        lines.append("  ! = this file's schema gives the setting another scale than mk2vsc decodes with, so the value "
+                     f"shown is unverified and the writer will not edit it: {', '.join(mismatched)}")
     if schema is not None:
         lines.append("  Self-checks: 'alignment' = do the values fall inside the ranges the file's own schema declares "
                      "(if not, do not trust the numbers); 'at minimum/maximum of allowed range' = a physical setting "

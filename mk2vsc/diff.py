@@ -21,7 +21,9 @@ from typing import Dict, List, Optional
 
 from .sections import RvmsFile
 from .units import units_by_serial, UnitBlock, OFF_NEXT_PTR
-from .fields import BY_ID
+from typing import Mapping
+
+from .fields import BY_ID, Field, fields_of
 
 
 @dataclass
@@ -70,7 +72,8 @@ class FileDiff:
         }
 
 
-def _classify(a: UnitBlock, b: UnitBlock) -> UnitDiff:
+def _classify(a: UnitBlock, b: UnitBlock, fields_a: Mapping[int, Field] = BY_ID,
+              fields_b: Mapping[int, Field] = BY_ID) -> UnitDiff:
     d = UnitDiff(a.serial, len(a.raw), len(b.raw), "upload" if a.is_upload_form else "device",
                  "upload" if b.is_upload_form else "device")
     ra, rb = a.raw, b.raw
@@ -84,9 +87,9 @@ def _classify(a: UnitBlock, b: UnitBlock) -> UnitDiff:
     sa, sb = a.settings(), b.settings()
     for sid, (x, y) in enumerate(zip(sa, sb)):
         if x != y:
-            f = BY_ID.get(sid)
+            f, g = fields_a.get(sid), fields_b.get(sid)
             d.settings.append({"id": sid, "name": f.name if f else None, "old_raw": x, "new_raw": y,
-                               "old": f.decode(x) if f else x, "new": f.decode(y) if f else y,
+                               "old": f.decode(x) if f else x, "new": g.decode(y) if g else y,
                                "confidence": f.confidence if f else "UNKNOWN"})
     # header bytes before the settings array, compared positionally only when forms match
     if a.is_upload_form == b.is_upload_form:
@@ -122,7 +125,8 @@ def diff_bytes(data_a: bytes, data_b: bytes) -> FileDiff:
     # BareSettingInfo carries its own pointer to the first unit block, which is position independent; the
     # Mk2vscInfo/BareSettingInfo payloads are what we call the prologue.
     pro_same = [s.payload for s in fa.sections if not s.is_unit] == [s.payload for s in fb.sections if not s.is_unit]
-    units = [_classify(ua[s], ub[s]) for s in sorted(set(ua) & set(ub))]
+    fields_a, fields_b = fields_of(fa), fields_of(fb)
+    units = [_classify(ua[s], ub[s], fields_a, fields_b) for s in sorted(set(ua) & set(ub))]
     return FileDiff(identical=(data_a == data_b), length_a=len(data_a), length_b=len(data_b),
                     prologue_identical=pro_same, only_in_a=sorted(set(ua) - set(ub)),
                     only_in_b=sorted(set(ub) - set(ua)), units=units)

@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 from ..sections import RvmsFile, RvmsParseError
 from ..units import UnitBlock, units_by_serial, check_layout
 from ..schema import schema_of, nominal_voltage, SettingInfo
-from ..fields import lookup, Field, BY_NAME
+from ..fields import lookup, Field, BY_NAME, fitted
 from ..assistants import parse_assistant_area
 from ..align import check as align_check
 from ..writer import WriteRefused, preflight
@@ -44,17 +44,22 @@ class FileContext:
     refusal_reason: str = ""
     assistant: Dict[str, dict] = field(default_factory=dict)
     memo: Dict[object, object] = field(default_factory=dict)   # per-file cache for rules (D1 votes)
+    fields: Dict[int, Field] = field(default_factory=lambda: fitted(None))   # fitted to the schema once it is read
 
     # ------------------------------------------------------------- values
     @property
     def serials(self) -> List[str]:
         return sorted(self.units)
 
+    def field(self, name) -> Field:
+        """The field as this file decodes it (offset from the file's own schema, mk2vsc-71)."""
+        return self.fields[lookup(name).id]
+
     def raw(self, serial: str, name) -> int:
         return self.units[serial].setting(lookup(name).id)
 
     def value(self, serial: str, name):
-        f = lookup(name)
+        f = self.field(name)
         return f.decode(self.raw(serial, name))
 
     def info(self, name) -> SettingInfo:
@@ -74,7 +79,7 @@ class FileContext:
 
     def evidence(self, serial: str, name, vote: str = "") -> dict:
         """One evidence record: raw, decoded, schema min/max/default, all in the field's engineering units."""
-        f: Field = lookup(name)
+        f: Field = self.field(name)
         r = self.info(name)
         raw = self.raw(serial, name)
         dec = (lambda x: x) if f.bits else f.decode
@@ -83,7 +88,7 @@ class FileContext:
                 "confidence": f.confidence, "vote": vote}
 
     def needs_value(self, serial: str, name) -> dict:
-        f: Field = lookup(name)
+        f: Field = self.field(name)
         r = self.info(name)
         return {"serial": serial, "field": f.name, "unit": f.unit, "current": f.decode(self.raw(serial, name)),
                 "schema_min": f.decode(r.min), "schema_max": f.decode(r.max), "schema_default": f.decode(r.default)}
@@ -118,6 +123,7 @@ def build_context(data: bytes, name: str = "<bytes>", assume: Optional[Dict[str,
         return ctx
     try:
         ctx.schema = schema_of(f)
+        ctx.fields = fitted(ctx.schema)
         ctx.nominal = nominal_voltage(ctx.schema)
     except (KeyError, ValueError) as e:
         ctx.status, ctx.message = "no_schema", f"device schema (BareSettingInfo) not usable: {e}"

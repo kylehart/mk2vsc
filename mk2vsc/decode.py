@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 
 from .sections import RvmsFile
 from .units import unit_blocks, check_layout, N_SETTINGS
-from .fields import BY_ID, UNKNOWN
+from .fields import UNKNOWN, fields_of
 from .assistants import parse_assistant_area
 
 
@@ -33,13 +33,14 @@ def decode_bytes(data: bytes, include_unknown: bool = True, include_raw_settings
     except Exception:  # malformed or missing header
         out["format_version"] = None
 
+    by_id = fields_of(f)
     for u in unit_blocks(f):
         d = u.summary()
         settings = u.settings()
         named: List[Dict] = []
         for sid in range(N_SETTINGS):
             raw = settings[sid]
-            fld = BY_ID.get(sid)
+            fld = by_id.get(sid)
             if fld is None:
                 if not include_unknown:
                     continue
@@ -50,6 +51,8 @@ def decode_bytes(data: bytes, include_unknown: bool = True, include_raw_settings
                 continue
             entry = {"id": sid, "offset": f"+0x{u.setting_offset(sid):03x}", "raw": raw, "name": fld.name, "eprom": fld.eprom,
                      "label": fld.label, "value": fld.decode(raw), "unit": fld.unit, "confidence": fld.confidence}
+            if fld.schema_mismatch:
+                entry["schema_mismatch"] = fld.schema_mismatch
             if fld.bits:
                 entry["bits_set"] = [fld.bits[b] for b in fld.bits if raw & (1 << b)]
             named.append(entry)

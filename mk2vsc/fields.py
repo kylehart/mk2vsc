@@ -30,7 +30,7 @@ HIGH unless you pass ``--allow-unverified``.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, List, Optional
 
 CONFIRMED, HIGH, MEDIUM, LOW, UNKNOWN = "CONFIRMED", "HIGH", "MEDIUM", "LOW", "UNKNOWN"
@@ -62,8 +62,11 @@ class Field:
     lo: Optional[float] = None   # plausibility range in engineering units, written for a 48 V system; the writer
                                  # scales voltage bounds by nominal/48 (mk2vsc.schema.nominal_voltage) and refuses outside
     hi: Optional[float] = None
-    raw_offset: int = 0          # added to the raw value before scaling (the device schema's offset word)
+    raw_offset: int = 0          # added to the raw value before scaling: the offset word of the Systems A to D schema;
+                                 # fit() replaces it with each file's own for fields that follow_schema
     period: bool = False         # value = scale / raw (a period stored where a frequency is shown)
+    schema_mismatch: str = ""    # set by fit(): this file's schema record contradicts the fixed scale, so decode()
+                                 # is unverified on this file and the writer refuses to encode it
 
     @property
     def eprom(self) -> str:
@@ -221,8 +224,10 @@ FIELDS: List[Field] = [
        f"{MK2}; 90 V here.", "90", "mk2"),
     _f(45, "mains_low_hysteresis_V", "Hysteresis for parameter 44", 1, "V", HIGH, "Hysteresis on the low mains limit.", MK2, "7", "mk2"),
     _f(46, "mains_highest_acceptable_V", "Highest acceptable UMains", 1, "V", HIGH,
-       "Highest AC input voltage accepted; stored minus 100 (raw 40 = 140 V, schema 120 to 140 V).",
-       f"{MK2}; {SCH}: offset +100.", "40", "mk2", raw_offset=100),
+       "Highest AC input voltage accepted, stored minus the schema's offset: +100 on the 120 V units here (raw 40 = "
+       "140 V, range 120 to 140 V), +200 on 230 V units (raw 70 = 270 V, range 230 to 270 V).",
+       f"{MK2}; {SCH}: offset +100 on firmware 2729560; +200 on the 230 V downloads attached to mk2vsc-70 (mk2vsc-71).",
+       "40", "mk2", raw_offset=100),
     _f(47, "mains_high_hysteresis_V", "Hysteresis for parameter 46", 1, "V", HIGH, "Hysteresis on the high mains limit.", MK2, "5", "mk2"),
     _f(48, "assist_current_boost_factor", "Assist current boost factor", 16, "", HIGH,
        "PowerAssist boost factor: raw / 16 (32 = 2.0; schema 0.25 to 3.5).", f"{MK2}; {SCH}: scale -16.", "32", "mk2"),
@@ -377,3 +382,62 @@ def lookup(name_or_id) -> Field:
     if key in BY_NAME:
         return BY_NAME[key]
     raise KeyError(f"unknown field {name_or_id!r}; run `mk2vsc fields` for the list (aliases: {', '.join(sorted(ALIASES))})")
+
+
+def follows_schema(fld: Field) -> bool:
+    """Fields whose scale and offset tests/test_schema.py checks against every schema we hold: MEDIUM
+    confidence or above, not a flag register.  LOW and UNKNOWN fields keep conventions of their own (setting
+    71 is centred on 32768 though its record's offset is 0), so ``fit`` leaves them alone."""
+    return fld.confidence in (CONFIRMED, HIGH, MEDIUM) and not fld.bits
+
+
+def schema_scale(fld: Field) -> Optional[int]:
+    """The schema record scale this field's fixed scale corresponds to, or None when it is not compared.
+
+    A divisor field (``scale`` 100: volts in 10 mV) is scale -100 in the schema, and the period field (62,
+    Hz = 2500000 / raw) is -2500.  A field with scale 1 converts units itself (seconds from 1/60 minute,
+    minutes), so its record's scale is not compared; issue #57 covers settings 7 to 9."""
+    if fld.period:
+        return -int(fld.scale) // 1000
+    if fld.scale != 1.0:
+        return -int(fld.scale)
+    return None
+
+
+def fit(fld: Field, rec) -> Field:
+    """``fld`` as one file's schema record ``rec`` (a ``schema.SettingInfo``) says to decode it.
+
+    A field that ``follows_schema`` takes the record's offset: on Systems A to D the fixed offsets are the
+    record's offsets, and other firmware differs (setting 46 is +100 on their 120 V units, +200 on 230 V units;
+    mk2vsc-71).  When the record's scale contradicts the fixed one, the field comes back with
+    ``schema_mismatch`` set: readers mark the value and the writer refuses to encode it.  Other fields, and
+    unused records, come back unchanged."""
+    if rec is None or not follows_schema(fld) or rec.unused:
+        return fld
+    want = schema_scale(fld)
+    if want is not None and rec.scale != want:
+        return replace(fld, schema_mismatch=f"this file's schema gives setting {fld.id} scale {rec.scale}; mk2vsc decodes "
+                                            f"it with scale {want}, so the value shown is unverified")
+    if rec.offset != fld.raw_offset:
+        return replace(fld, raw_offset=rec.offset)
+    return fld
+
+
+def fitted(schema) -> Dict[int, Field]:
+    """``BY_ID`` with every field passed through ``fit`` against one file's schema (``schema.schema_of``).
+    ``None``, for a file whose schema could not be read, gives the fixed table."""
+    if schema is None:
+        return dict(BY_ID)
+    return {i: fit(f, schema[i] if i < len(schema) else None) for i, f in BY_ID.items()}
+
+
+def fields_of(f) -> Dict[int, Field]:
+    """``fitted`` for one parsed file (``sections.RvmsFile``): the field table with offsets from the file's own
+    schema.  A file with no ``BareSettingInfo`` gets the fixed table; a schema that is too short
+    (``SectionTooShort``) or conflicting (``ConflictingSchemas``) raises."""
+    from .schema import schema_of
+    try:
+        sch = schema_of(f)
+    except KeyError:
+        sch = None
+    return fitted(sch)

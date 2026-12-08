@@ -124,6 +124,10 @@ value   = (raw + offset) / |scale|   when scale < 0      (divisor: -100 for cent
 value   = (raw + offset) * scale     when scale > 0      (unit: 15-minute, 60-minute, 360-minute steps)
 ```
 
+**Observed** outside the corpus: the records differ by firmware. On the 230 V downloads attached to mk2vsc-70
+setting 46 has offset +200 where the corpus has +100, and ranges follow the unit's voltage; mk2vsc decodes each
+file with its own offsets (docs/FIELDS.md, "The device's own schema"; mk2vsc-71).
+
 Setting 2 (absorption) reads scale -100, default 5760, min 4800, max 6400. 189 of the 190 bounded settings (0 to 189) in the
 corpus lie inside their own range; the flags register's "max" is a settable-bits mask. `mk2vsc.schema`
 parses it; docs/FIELDS.md shows each setting's default and range.
