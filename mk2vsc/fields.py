@@ -11,7 +11,8 @@ Systems A to D:
 
 * ID 5 reads 120 in every device-form block (our inverters are 120 V units)
 * ID 6 reads 500 = 50.0 A (AC input current limit, /10)
-* ID 65 reads 190 or 196 = 95 % or 98 % (SoC at bulk end, x0.5) exactly as the reference predicts
+* ID 65 reads 190 or 196 = 95 % or 98 % (SoC at bulk end, x0.5) as the reference predicts on every block with a battery
+  capacity set, and 170 = 85 %, the schema's default, on the 19 blocks whose capacity (ID 64) reads 0
 * ID 81 (the grid code) reads 0 in bare blocks and 1 in blocks with a grid code (5 and 17 on other systems)
 * ID 73 reads 6300 = the 63.00 V protection threshold that appears in our alarm history
 

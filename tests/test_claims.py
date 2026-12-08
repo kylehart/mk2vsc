@@ -132,6 +132,7 @@ def test_systems_a_to_d_settings_decode_to_their_installed_values(home_files):
         assert 50 <= u.setting(58) / 100 <= 65, name       # VS return (64.00 = unreachable, real bug)
         assert u.setting(64) in (0, 200, 300), name        # Ah
         assert u.setting(65) in (170, 190, 196), name      # 85/95/98 %
+        assert (u.setting(65) == 170) == (u.setting(64) == 0), name   # 85 %, the default, where no capacity is set
         assert u.setting(73) == 6300, name
         assert u.setting(81) in (0, 1), name
         assert u.setting(88) == 5200, name
