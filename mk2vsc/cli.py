@@ -35,7 +35,7 @@ from .sections import RvmsFile, RvmsParseError
 from .parity import parity_report_bytes
 from .units import unit_blocks
 from .fields import FIELDS, ALIASES, lookup, CONFIRMED, HIGH
-from .writer import WriteRefused
+from .writer import WriteRefused, untested_on_hardware, untested_notice
 from .diff import diff_files, render as render_diff
 from .qualify import Intent, qualify_file, render as render_qual
 from .assistants import parse_assistant_area, grid_code_words
@@ -115,6 +115,9 @@ def cmd_edit(a):
         print(f"  {d['serial']}  {d['field']:28s} {d['old']} -> {d['new']} {d['unit']}{same}")
     print(f"\nwrote {out}")
     print("verified: only those bytes and their section checksums changed; the input file is untouched.\n")
+    notice = untested_notice(cfg.untested_on_hardware)
+    if notice:
+        print(notice + "\n")
     print("Next:")
     print(f"  1. VRM > Device list > Remote VEConfigure > Upload: {os.path.basename(out)}")
     print("  2. Download again from the same page.")
@@ -222,6 +225,9 @@ def cmd_diagnose(a):
     if a.fix and not a.json:                 # under --json stdout is exactly one report document
         print(f"\nwrote {out_path} and {out_path}.intent.json")
         print("verified: only the intended words and their section checksums changed; the input file is untouched.")
+        notice = untested_notice(untested_on_hardware(data))
+        if notice:
+            print(notice)
         print("Next: upload through VRM > Remote VEConfigure, download again, then")
         print(f"  mk2vsc verify {out_path} <the new download>")
         print(f"  mk2vsc check  <the new download> --intent {out_path}.intent.json")

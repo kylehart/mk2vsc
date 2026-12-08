@@ -22,11 +22,68 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from .sections import RvmsFile
-from .units import units_by_serial, unit_blocks
+from .sections import RvmsFile, SECTION_MK2
+from .units import units_by_serial, unit_blocks, split_phase_pair_refusal
 from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED, fitted
 from .assistants import parse_assistant_area
 from .schema import schema_of, nominal_voltage
+
+
+# The systems every uploaded settings edit ran on (docs/SAFETY.md, "The proven-safe surface"): split-phase pairs
+# of 48 V, 120 V MultiPlus units on firmware 2729560, files of format 1.33 (Systems A to D).
+TESTED_FIRMWARE = 2729560
+TESTED_FORMAT = "1.33"
+TESTED_NOMINAL = 48
+TESTED_AC_VOLTS = 120
+
+
+def format_version(f: RvmsFile) -> str:
+    """The version string in ``Mk2vscInfo`` (``"1.33"`` on the corpus), or ``"?"``."""
+    try:
+        mk = f.section(SECTION_MK2).payload
+        return mk[6: 6 + int.from_bytes(mk[4:6], "little")].decode()
+    except (KeyError, UnicodeDecodeError):
+        return "?"
+
+
+def untested_on_hardware(data: bytes) -> List[str]:
+    """How this file differs from the systems every uploaded settings edit ran on: split-phase pairs of 48 V,
+    120 V MultiPlus units on firmware 2729560, format 1.33.  Empty for those.
+
+    The writer still edits such a file once every guard passes: changing a u16 in the settings array and
+    recomputing the section checksums is the same operation on every layout mk2vsc reads, and ``_verified``
+    proves the byte diff either way.  What has not happened is an upload of such a file, so the CLI and the API
+    say so (``Config.untested_on_hardware``, ``mk2vsc edit``, ``mk2vsc diagnose --fix``)."""
+    f, by_serial, schema, nominal = _prepare(data)
+    units = list(by_serial.values())
+    out = []
+    shape = split_phase_pair_refusal(units)
+    if shape:
+        phases = " ".join(f"{u.phase_byte:02x}" for u in units)
+        out.append(f"{len(units)} inverter(s) with phase bytes {phases} (the tested pairs have 00 and 86)")
+    firmwares = sorted({u.firmware_version for u in units})
+    if firmwares != [TESTED_FIRMWARE]:
+        out.append(f"firmware {', '.join(str(x) for x in firmwares)}")
+    version = format_version(f)
+    if version != TESTED_FORMAT:
+        out.append(f"file format {version}")
+    if nominal != TESTED_NOMINAL:
+        out.append(f"a {nominal} V battery system")
+    ac = fitted(schema)[BY_NAME["inverter_output_V"].id]
+    volts = sorted({ac.decode(u.setting(ac.id)) for u in units})
+    if volts != [TESTED_AC_VOLTS]:
+        out.append(f"AC output {', '.join(f'{v:g}' for v in volts)} V")
+    return out
+
+
+def untested_notice(items: List[str]) -> str:
+    """The sentence ``mk2vsc edit`` and ``diagnose --fix`` print for ``untested_on_hardware`` items, or ""."""
+    if not items:
+        return ""
+    return ("NOTE: untested on hardware. Every mk2vsc-edited file uploaded so far came from split-phase pairs of 48 V, "
+            f"120 V MultiPlus units on firmware {TESTED_FIRMWARE}, format {TESTED_FORMAT}; this file differs: "
+            + "; ".join(items) + ". The bytes changed are verified as above, but no upload of a file like this has "
+            "been tested. Upload it only if you can restore the system, and verify the re-download.")
 
 
 class WriteRefused(RuntimeError):
