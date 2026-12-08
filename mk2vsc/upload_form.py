@@ -51,6 +51,19 @@ class TransformRefused(RuntimeError):
     pass
 
 
+def blocks_last_refusal(f: RvmsFile) -> Optional[str]:
+    """Why the upload-form transforms do not take this file's section order, or None when its inverter blocks are its
+    last sections, as in every file the transforms were derived and run on (Systems A to D).  They put the e4 block
+    first, and a schema section between blocks (one System G download, docs/FORMAT.md 1) would leave the order of
+    blocks and schemas in the output a guess."""
+    first = next((i for i, s in enumerate(f.sections) if s.is_unit), len(f.sections))
+    if all(s.is_unit for s in f.sections[first:]):
+        return None
+    names = ", ".join(s.name.decode("ascii", "replace") for s in f.sections)
+    return ("the assistant transforms are derived on files whose inverter blocks are their last sections; this file's "
+            f"sections are {names}")
+
+
 def _strip_ff_runs(data: bytes, min_run: int = 8) -> bytes:
     out = bytearray()
     i = 0
@@ -86,7 +99,7 @@ def to_upload_form(device: bytes, reference: Optional[bytes] = None, timestamp: 
     units = unit_blocks(f)
     if any(u.is_upload_form for u in units):
         raise TransformRefused("input is already in upload form")
-    shape = split_phase_pair_refusal(units)
+    shape = split_phase_pair_refusal(units) or blocks_last_refusal(f)
     if shape:
         raise TransformRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):

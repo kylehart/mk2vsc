@@ -30,7 +30,7 @@ from typing import Optional
 
 from .sections import RvmsFile, SECTION_DATA
 from .units import unit_blocks, OFF_ASSISTANT_FLAG, ASSISTANT_FLAGS, split_phase_pair_refusal
-from .upload_form import to_upload_form, TransformRefused
+from .upload_form import to_upload_form, TransformRefused, blocks_last_refusal
 
 GRID_CODE_WORDS = (81, 128, 190, 191)
 BUDGET_UPLOAD = 2812 - 4          # the upload-form free-space budget after settings 190/191 left the area
@@ -56,12 +56,15 @@ def remove_assistant(device: bytes, timestamp: Optional[int] = None) -> bytes:
     units = unit_blocks(f)
     if any(u.is_upload_form for u in units):
         raise AssistantRefused("input must be a device download, not an upload-form file")
-    shape = split_phase_pair_refusal(units)
+    shape = split_phase_pair_refusal(units) or blocks_last_refusal(f)
     if shape:
         raise AssistantRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):
         raise AssistantRefused("no assistant on every inverter; nothing to remove")
-    up = RvmsFile.parse(to_upload_form(device, timestamp=timestamp))
+    try:
+        up = RvmsFile.parse(to_upload_form(device, timestamp=timestamp))
+    except TransformRefused as e:
+        raise AssistantRefused(str(e))
     hdr = len(SECTION_DATA) + 4
     payloads = []
     for s in up.sections:
@@ -92,7 +95,7 @@ def reinstall_assistant(device_with_assistant: bytes, timestamp: Optional[int] =
     if not f.all_checksums_ok:
         raise AssistantRefused("input checksums invalid")
     units = unit_blocks(f)
-    shape = split_phase_pair_refusal(units)
+    shape = split_phase_pair_refusal(units) or blocks_last_refusal(f)
     if shape:
         raise AssistantRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):
