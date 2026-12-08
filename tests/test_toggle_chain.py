@@ -5,6 +5,7 @@ The names are the contributor's account of their own VEConfigure session; the di
 import pytest
 
 from mk2vsc.sections import RvmsFile
+from mk2vsc.ui import UI_BITS
 from mk2vsc.units import unit_blocks
 
 TOGGLES = "mk2vsc-70 samples/veconfigure-toggles/"
@@ -66,3 +67,94 @@ def test_units_of_one_system_differ_only_in_the_counter(good_files, contributed)
     f = RvmsFile.parse(good_files[contributed["device-form/three_phase_gridcode_counter_differs.rvms"]])
     words = [(u.setting(81), u.setting(190), u.setting(128), u.setting(191)) for u in unit_blocks(f)]
     assert words == [(5, 0xFFF5, 0x0005, 0x0005), (5, 0xFFF5, 0x0205, 0x0205), (5, 0xFFF5, 0x0005, 0x0005)]
+
+
+# Each step of the chain: the file, then every change on the L1 unit against the file before it. A flag register
+# lists its bits ("+11" set, "-11" cleared); another setting its (before, after); "129-189" the count of changed
+# words. The reset to defaults (30) changes 30 settings at once and is not listed; 31 is compared with it.
+CHAIN = [
+    ("00_baseline.rvms", None),
+    ("01_aes_type_search_mode.rvms", {1: ["+15"]}),
+    ("02_powerassist_off.rvms", {0: ["-5"]}),
+    ("03_shutdown_on_soc_off.rvms", {83: (20, 0), 84: (40, 0)}),
+    ("04_enable_aes_off.rvms", {0: ["+8"]}),
+    ("05_do_not_restart_after_short_circuit_off.rvms", {82: ["-0"]}),
+    ("06_battery_monitor_off.rvms", {0: ["+4"], 64: (300, 0)}),
+    ("07_dynamic_current_limiter_on.rvms", {1: ["+12"]}),
+    ("08_overruled_by_remote_off.rvms", {1: ["-14"]}),
+    ("09_gridcode_other_and_stop_charger_below_off.rvms",
+     {81: (17, 1), 86: (51, 0), 128: (0x0011, 0x0101), 191: (0x0012, 0x0101), "129-189": 38}),
+    ("10_ups_function_off.rvms", {0: ["+3", "-7"]}),
+    ("11_wide_input_frequency_off.rvms", {1: ["-11"]}),
+    ("12_charger_off.rvms", {0: ["+6"]}),
+    ("13_charger_on_weak_ac_off.rvms", {0: ["-6", "-14"]}),
+    ("14_stop_after_excessive_bulk_on_forces_battery_monitor_weak_ac_on.rvms", {0: ["-4", "+14"], 64: (0, 300)}),
+    ("15_weak_ac_off.rvms", {0: ["-14"]}),
+    ("16_stop_after_excessive_bulk_off.rvms", {0: ["+4"]}),
+    ("17_disable_vsense_off.rvms", {60: ["-8"]}),
+    ("18_lithium_off.rvms", {60: ["-4"]}),
+    ("19_storage_mode_on_adaptive.rvms", {0: ["+11"], 7: (2, 4), 8: (4, 28), 10: (1, 2)}),
+    ("20_equalization_on_adaptive_batterysafe.rvms", {0: ["-11"], 1: ["+13"], 10: (2, 3)}),
+    ("21_vebus_bms_on.rvms", {1: ["-13"], 9: (2, 1), 10: (3, 1), 60: ["+4", "+7"]}),
+    ("22_prioritize_other_sources_on.rvms", {60: ["+9"], 88: (5200, 5502)}),
+    ("23_gridcode_other_lom_off.rvms", {128: (0x0101, 0x0201), 190: (0xFFF5, 0xFFF6), 191: (0x0101, 0x0201)}),
+    ("24_gridcode_en50549_lom_b.rvms",
+     {81: (1, 17), 128: (0x0201, 0x0311), 190: (0xFFF6, 0xFFF5), 191: (0x0201, 0x0312), "129-189": 38}),
+    ("25_gridcode_en50549_lom_off.rvms", {128: (0x0311, 0x0411), 190: (0xFFF5, 0xFFF6), 191: (0x0312, 0x0412)}),
+    ("30_l1_reset_to_defaults.rvms", None),
+    ("31_ground_relay_off.rvms", {0: ["+13"]}),
+    ("40_ess_gridcode_vde_ar_n_4105.rvsc", None),
+    ("41_ess_external_current_sensor_on.rvsc", {60: ["+6"]}),
+]
+FLAG_REGISTERS = (0, 1, 60, 82)
+
+
+def changes(a, b):
+    out = {}
+    for i in range(129):
+        if a[i] != b[i]:
+            if i in FLAG_REGISTERS:
+                x = a[i] ^ b[i]
+                out[i] = [f"{'+' if b[i] >> k & 1 else '-'}{k}" for k in range(16) if x >> k & 1]
+            else:
+                out[i] = (a[i], b[i])
+    n = sum(x != y for x, y in zip(a[129:190], b[129:190]))
+    if n:
+        out["129-189"] = n
+    for i in (190, 191):
+        if a[i] != b[i]:
+            out[i] = (a[i], b[i])
+    return out
+
+
+def test_each_step_of_the_chain_changes_exactly_these_settings(good_files, contributed):
+    """docs/FIELDS.md: the VEConfigure option each flag bit answers to. Every step changes only the L1 unit."""
+    prev = None
+    for name, expected in CHAIN:
+        cur = settings(good_files, contributed, "veconfigure-toggles/" + name)
+        if expected is not None:
+            assert changes(prev, cur) == expected, name
+        if prev is not None and name.endswith(".rvms"):            # the .rvsc steps are System F's single unit
+            l2_prev = settings(good_files, contributed, "veconfigure-toggles/" + prev_name, phase_byte=0x04)
+            assert settings(good_files, contributed, "veconfigure-toggles/" + name, phase_byte=0x04) == l2_prev, name
+        prev, prev_name = cur, name
+
+
+def test_flags0_bit11_is_storage_mode_not_the_charge_curve(good_files, contributed):
+    """docs/FIELDS.md setting 0 bit 11. The step that ticks storage mode sets the bit (with curve 2, Adaptive); the
+    next step, equalization with curve 3, clears it. On Systems A to D bit 11 is set exactly when the curve is 3,
+    which could not tell the two readings apart (tests/test_gridcode_words.py)."""
+    s19 = settings(good_files, contributed, "veconfigure-toggles/19_storage_mode_on_adaptive.rvms")
+    s20 = settings(good_files, contributed, "veconfigure-toggles/20_equalization_on_adaptive_batterysafe.rvms")
+    assert (s19[0] >> 11 & 1, s19[10]) == (1, 2) and (s20[0] >> 11 & 1, s20[10]) == (0, 3)
+
+
+def test_every_bit_the_chain_toggles_has_a_confirmed_placement():
+    """mk2vsc.ui: a differential export ties a bit to its GUI option, so each bit the chain moves is placed and
+    confirmed."""
+    toggled = {(sid, int(b[1:])) for _, step in CHAIN if step for sid, bits in step.items()
+               if sid in FLAG_REGISTERS for b in bits}
+    assert toggled == {(0, 3), (0, 4), (0, 5), (0, 6), (0, 7), (0, 8), (0, 11), (0, 13), (0, 14), (1, 11), (1, 12),
+                       (1, 13), (1, 14), (1, 15), (60, 4), (60, 6), (60, 7), (60, 8), (60, 9), (82, 0)}
+    for key in toggled - {(0, 7)}:                    # bit 7 is the inverse of bit 3, placed with it (UPS function)
+        assert UI_BITS[key].certainty == "confirmed", key

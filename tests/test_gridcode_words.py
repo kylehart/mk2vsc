@@ -103,10 +103,11 @@ OUR_BIT11_GRAFTS = {   # bit 11 set with a fixed curve: authored by our graft to
 }
 
 
-def test_flags0_bit11_tracks_the_charge_curve_on_every_authored_block(home_files):
-    """Victron names setting 0 bit 11 EnableReducedFloat (storage mode); xcellsior reads it as adaptive charge.
-    On every GUI- or device-authored block bit 11 is set exactly when charge_characteristic = 3, so the corpus
-    cannot separate the two readings. The only exceptions are three blocks our own grafts produced."""
+def test_on_systems_a_to_d_flags0_bit11_coincides_with_curve_3(home_files):
+    """On every GUI- or device-authored block of Systems A to D setting 0 bit 11 is set exactly when
+    charge_characteristic = 3, which alone could not tell Victron's name (EnableReducedFloat, storage mode) from
+    xcellsior's reading (adaptive charge). The contributed VEConfigure chain does: tests/test_toggle_chain.py.
+    The only exceptions are three blocks our own grafts produced."""
     both = collections.Counter()
     for name, data in home_files.items():
         if name in OUR_BIT11_GRAFTS:

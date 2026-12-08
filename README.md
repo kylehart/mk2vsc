@@ -53,7 +53,7 @@ built to do that, together with everything we learned about the file along the w
 |---|---|---|
 | Section grammar and integrity checksum | Proven | Validates on every section of the 125 well-formed fixture files (and of each part of the refused firmware-update download); edited files accepted by the device on 4 systems |
 | Settings array = VE.Bus setting IDs at +0x59 + 2n | High | Reference IDs reproduce 120 V output, 50.0 A limit, 95 %/98 % SoC on all 178 blocks of Systems A to D; setting 5 lies inside its schema range on all 252 blocks of the 125 well-formed fixtures |
-| Field table (192 entries) | Partial | every ID carries VEConfigure's identifier; 94 settings and bits placed on VEConfigure's tabs (`mk2vsc fields --by-tab`); decode confidence 4 CONFIRMED, 68 HIGH, 9 MEDIUM, 12 LOW, 99 UNKNOWN (reserved and grid-code slots) |
+| Field table (192 entries) | Partial | every ID carries VEConfigure's identifier; 96 settings and bits placed on VEConfigure's tabs (`mk2vsc fields --by-tab`); decode confidence 4 CONFIRMED, 68 HIGH, 10 MEDIUM, 11 LOW, 99 UNKNOWN (reserved and grid-code slots) |
 | Guarded writer (`mk2vsc edit`) | Proven live | Absorption, float and Virtual Switch thresholds written and read back on 4 systems, July to August 2026 |
 | By-serial diff (`mk2vsc diff`) | Proven | Consecutive downloads, including a pair whose blocks swapped position, classify as bookkeeping only |
 | Checker (`mk2vsc check`) | Proven | Reproduces the incident that motivated it (a rollback that reverted a charge-voltage fix) |

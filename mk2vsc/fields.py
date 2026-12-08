@@ -118,14 +118,14 @@ SCH = "device schema (BareSettingInfo = CommandGetSettingInfo records)"
 FLAGS0_BITS = {0: "MultiPhaseSystem", 1: "MultiPhaseLeader", 2: "60 Hz", 3: "Disable wave check (UPS function off)",
                4: "DoNotStopAfter10HrBulk", 5: "AssistEnabled (PowerAssist)", 6: "DisableCharge",
                7: "inverse of bit 3", 8: "DisableAES", 9: "not promoted", 10: "not promoted",
-               11: "EnableReducedFloat (storage mode, per the Victron doc; xcellsior reads the bit as adaptive charge. On every GUI- or device-authored block here bit 11 is set exactly when charge_characteristic = 3, so the corpus cannot separate the two readings)", 12: "not promoted", 13: "Disable ground relay", 14: "Weak AC input",
+               11: "EnableReducedFloat (storage mode): VEConfigure's 'storage mode' sets it (contributed pair 18->19, mk2vsc-70); not the adaptive-charge reading, since it is set with curve 2 and clear with curve 3 in that chain", 12: "not promoted", 13: "Disable ground relay", 14: "Weak AC input",
                15: "Remote overrules AC2"}
 FLAGS1_BITS = {0: "vsonBulkProtection", 1: "vsonTemperaturePreAlarm", 2: "vsonLowBatteryPreAlarm",
                3: "vsonOverloadPreAlarm", 4: "vsonUBatRipplePreAlarm", 5: "vsoffTemperaturePreAlarm",
                6: "vsoffLowBatteryPreAlarm", 7: "vsoffOverloadPreAlarm", 8: "vsoffUBatRipplePreAlarm",
                9: "vsonWhenGeneralFailure", 10: "vsInvert", 11: "Accept wide input frequency",
-               12: "Dynamic current limiter", 13: "Tubular plate traction battery curve",
-               14: "Remote overrules AC1", 15: "Low power shutdown in AES"}
+               12: "Dynamic current limiter", 13: "Tubular plate traction battery curve (VEConfigure's 'use equalization' sets it, contributed pair 19->20)",
+               14: "Remote overrules AC1", 15: "Low power shutdown in AES (VEConfigure's 'AES type: search mode' sets it, contributed pair 00->01)"}
 FLAGS2_BITS = {0: "vs2offWhenAC1Available", 1: "vs2Invert", 2: "vsSetInverterPeriodTime", 3: "vsInverterPeriodTimeOnUBat",
                4: "LithiumBattery", 5: "AllowEnableFeedIn", 6: "AllowIMainsHigherThanMaxRelayCurrent",
                7: "ConfiguredForVEBusBMS", 8: "DisableVSense", 9: "PreferRenewableEnergy"}   # 3-9 from VEConfigure identifiers (talas9/rvsc-tools)
@@ -304,7 +304,7 @@ FIELDS: List[Field] = [
        "The number is not the option's position in VEConfigure's list (mk2vsc.ui.GRID_CODE_LIST). Schema 0 to 32.",
        f"{RT}: GridCode; contributed fixture pairs (System E 08->09, 23->24, 25->30; System F download -> 40); "
        "0 or 1 on every block of Systems A to D.", "0, 1, 5, 17", "rtti + contributed"),
-    _f(82, "permanent_flags0", "PermanentFlags0", 1, "bitmask", LOW, "Permanent flags; bit 0 = ShortCircuitIsFatal (VEConfigure identifier). 0 here.", f"{RT}; schema unused here.", "0", "rtti", bits={0: "ShortCircuitIsFatal"}),
+    _f(82, "permanent_flags0", "PermanentFlags0", 1, "bitmask", MEDIUM, "Permanent flags; bit 0 = ShortCircuitIsFatal (VEConfigure identifier), VEConfigure's 'do not restart after short-circuit': clearing that box clears the bit (contributed pair 04->05, mk2vsc-70). 0 on Systems A to D.", f"{RT}; contributed VEConfigure pair.", "0, 1", "rtti + contributed", bits={0: "ShortCircuitIsFatal"}),
     _f(83, "soc_stop_invert_pct", "SOCStopInvert", 2, "%", MEDIUM, "SoC at which inverting stops ('shut-down on SOC'); schema unused on this model.", f"{RT}.", "0", "rtti"),
     _f(84, "soc_start_invert_pct", "SOCStartInvert", 2, "%", MEDIUM, "SoC at which inverting restarts; schema unused on this model.", f"{RT}.", "0", "rtti"),
     _f(85, "info_id0", "InfoID0", 1, "", LOW, "Schema: scale 50, offset 1069, default 3000, min 2400; 65535 here.", f"{RT}; {SCH}.", "65535", "rtti + schema"),

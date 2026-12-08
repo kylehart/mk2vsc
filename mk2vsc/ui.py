@@ -11,7 +11,9 @@ depends on an index.  Note when comparing with that project's viewer: it numbers
 
 Certainty is theirs: ``confirmed`` = the identifier and the GUI field were tied by a differential export or
 a unit match; ``probable`` = a name match not yet exercised.  Two GUI fields we could place from Victron's
-MK2 protocol document where that table had none are marked ``source="mk2"``.
+MK2 protocol document where that table had none are marked ``source="mk2"``.  Bits tied to a GUI option by the
+VEConfigure chain contributed in mk2vsc-70 (one option changed per exported file, tests/test_toggle_chain.py) are
+``confirmed``; the two that chain placed and talas9's table did not are marked ``source="contributed"``.
 
 Kinds: ``number`` (a scaled u16), ``bool`` (one flag bit; ``inverted`` means the box is ticked when the bit
 is clear), ``enum`` (option text in ``ENUMS``).  ``UI.unit`` is what the GUI DISPLAYS, not the stored
@@ -146,12 +148,12 @@ UI_BITS: Dict[Tuple[int, int], UI] = {
     (0, 2): UI("general", "System frequency", "System frequency", "enum", note="50Hz / 60Hz; set = 60 Hz"),
     (0, 3): _b("grid", "Transfer switch", "UPS function", inverted=True, source="mk2",
                note="Victron MK2 doc flag 3 = disable wave check; xcellsior FINDINGS 7.1 toggle-and-diff: set = UPS off; tab/group from talas9's layout"),
-    (0, 4): _b("charger", "Charger enable", "Stop after excessive bulk", "probable", inverted=True),
+    (0, 4): _b("charger", "Charger enable", "Stop after excessive bulk", inverted=True),
     (0, 5): _b("inverter", "PowerAssist", "PowerAssist"),
     (0, 6): _b("charger", "Charger enable", "Enable charger", inverted=True),
-    (0, 8): _b("inverter", "enable AES", "enable AES", "probable", inverted=True),
+    (0, 8): _b("inverter", "enable AES", "enable AES", inverted=True),
     (0, 11): _b("charger", "Storage / Equalization", "Storage mode"),
-    (0, 13): _b("inverter", "General", "Ground relay", "probable", inverted=True),
+    (0, 13): _b("inverter", "General", "Ground relay", inverted=True),
     (0, 14): _b("charger", "Charger enable", "Weak AC input"),
     (0, 15): _b("general", "Shore limit", "Overruled by remote", "probable", note="VEConfigure AC1 = MK2 AC2; the box on a single-input unit drives one of this and setting 1 bit 14"),
     (1, 0): _b("virtual_switch", "A: Set VS ON", "set VS on when bulk protection is activated (charger stopped after 10Hr bulk)"),
@@ -168,14 +170,16 @@ UI_BITS: Dict[Tuple[int, int], UI] = {
     (1, 11): _b("grid", "Transfer switch", "Accept wide input frequency range (45-65 Hz)"),
     (1, 12): _b("general", "Other", "Dynamic current limiter", source="mk2", note="Victron MK2 doc flag 28; xcellsior FINDINGS 7.2 bit 12 confirmed; VEConfigure identifier AdjustMainsLimitForMechanicalGeneratorDelay; tab/group from talas9's layout"),
     (1, 13): _b("charger", "Storage / Equalization", "Use equalization (tubular plate traction battery curve)"),
-    (1, 14): _b("general", "Shore limit", "Overruled by remote", "probable", note="VEConfigure AC0 = MK2 AC1; twin of setting 0 bit 15"),
+    (1, 14): _b("general", "Shore limit", "Overruled by remote", note="VEConfigure AC0 = MK2 AC1; twin of setting 0 bit 15"),
+    (1, 15): _b("inverter", "enable AES", "AES type: search mode", source="contributed"),
     (60, 2): _b("virtual_switch", "VS options", "Change inverter period time when virtual switch is on"),
     (60, 3): _b("virtual_switch", "VS options", "Change inverter period time on Udc"),
     (60, 4): _b("charger", "Charger enable", "Lithium batteries"),
+    (60, 6): _b("grid", "Transfer switch", "External current sensor connected (see manual)", source="contributed"),
     (60, 7): _b("charger", "Charger enable", "Configured for VE.Bus BMS"),
     (60, 8): _b("charger", "Charger enable", "Disable VSense (for diagnostic purposes)"),
-    (60, 9): _b("advanced", "limit internal charger to prioritize other energy sources", "limit internal charger to prioritize other energy sources", "probable"),
-    (82, 0): _b("inverter", "General", "Do not restart after short-circuit (VDE 2510-2 safety)", "probable"),
+    (60, 9): _b("advanced", "limit internal charger to prioritize other energy sources", "limit internal charger to prioritize other energy sources"),
+    (82, 0): _b("inverter", "General", "Do not restart after short-circuit (VDE 2510-2 safety)"),
 }
 
 # VEConfigure identifiers for flag bits not in Victron's MK2 document (setting 60 = FlagsWord2, 82 = PermanentFlags0).
@@ -195,16 +199,15 @@ DERIVED: List[Tuple[str, str, str, str]] = [
     ("inverter", "enable AES", "Stop AES when load ... higher than start level", "setting 50 + setting 51"),
     ("charger", "Temperature / Lithium", "Max absorption voltage (computed)", "no formula recorded"),
     ("virtual_switch", "VS options", "Frequency (computed)", "2500000 / setting 62"),
+    ("general", "Enable battery monitor", "Enable battery monitor", "ticked when setting 64 > 0"),
+    ("inverter", "shut-down on SOC", "shut-down on SOC", "ticked when settings 83 and 84 > 0"),
+    ("charger", "Temperature / Lithium", "Enable stop charger below", "ticked when setting 86 > 0"),
 ]
 
 # GUI fields for which no setting or bit is known (talas9 'unmapped'); a census pair that toggles one of
 # these would place it.
 UNPLACED: List[Tuple[str, str, str]] = [
-    ("general", "Enable battery monitor", "Enable battery monitor"),
-    ("inverter", "shut-down on SOC", "shut-down on SOC"),
-    ("inverter", "enable AES", "AES type"),
     ("charger", "Battery configuration", "Battery type (which of the 7 lead-acid or 2 lithium options)"),
-    ("charger", "Temperature / Lithium", "Enable stop charger below"),
     ("assistants", "Assistants", "Loaded assistants (the assistant area, not a setting)"),
 ]
 
