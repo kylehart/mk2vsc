@@ -428,7 +428,7 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * header bytes +0x1f..+0x34
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
-* settings 128..189 (0xffff on bare blocks; the GUI ESS install writes a value with low byte 1 and high byte 0 to 3 into 128, equal to 191; 129 to 189 stay 0xffff on every block we hold)
+* settings 128..189 (0xffff on bare blocks; the GUI ESS install writes a value with low byte 1 and high byte 0 to 3 into 128, equal to 191; 129 to 189 hold the grid code's parameter block, 0xffff unless a named standard is selected, docs/FIELDS.md): what each parameter word means
 * the `00`/`03` unit index pair on the one parallel file; the flag's high nibble `5` on format 1.30 (§3.1.1)
 * the firmware word's high byte (§3.3): meaning, and whether a device accepts a file that carries it
 * schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 2209 bytes on System I to 4001; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file

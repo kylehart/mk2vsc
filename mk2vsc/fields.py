@@ -332,7 +332,9 @@ FIELDS: List[Field] = [
        f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus.", "65535, 1, 257, 0, 65280", "rtti + xcellsior + ours"),
 ]
 FIELDS += [_f(n, f"not_defined_yet_{127 - n}", EPROM_NAMES[n], 1, "", UNKNOWN, "Reserved slot; 0 on every block.", RT, "0", "rtti") for n in range(90, 128)]
-FIELDS += [_f(n, f"grid_settings_int{n - 129}", EPROM_NAMES[n], 1, "", UNKNOWN, "Grid-code settings block, written by the grid-code step in VEConfigure; 0xffff on bare blocks.", RT, "65535", "rtti") for n in range(129, 190)]
+FIELDS += [_f(n, f"grid_settings_int{n - 129}", EPROM_NAMES[n], 1, "", UNKNOWN, "Grid-code parameter block, written by the grid-code step in VEConfigure: 0xffff when setting 81 is 0 or 1 (none, Other); "
+               "filled when a named standard is selected (38 of the 61 words for grid code 17, 15 for 5), with the same values on "
+               "every block carrying that code.", f"{RT}; contributed fixtures (mk2vsc-70).", "65535; others per grid code", "rtti + contributed") for n in range(129, 190)]
 FIELDS.sort(key=lambda f: f.id)
 
 BY_ID: Dict[int, Field] = {f.id: f for f in FIELDS}

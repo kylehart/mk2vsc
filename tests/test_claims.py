@@ -155,10 +155,15 @@ def test_retracted_vs_soc_field_is_the_high_byte_of_setting_88(good_files):
             assert u.raw[u.setting_offset(88) + 1] == 0x14 == 20
 
 
-def test_settings_region_129_to_189_is_unprogrammed_on_bare_blocks(home_files):
-    for name, u in _units(home_files):
-        if not u.has_assistant_flag:
-            assert all(v == 0xFFFF for v in u.settings()[129:190]), name   # 190/191 may hold grid-code residuals
+def test_settings_129_to_189_are_the_grid_code_parameter_block(good_files):
+    """docs/FIELDS.md 128-191: 0xffff when no named standard is selected (81 = 0 none, 1 Other); filled for a named
+    one, with the same 61 words on every block carrying that code (17 on Systems E and F, 5 on F and G)."""
+    filled = {0: 0, 1: 0, 5: 15, 17: 38}
+    blocks = {}
+    for name, u in _units(good_files):
+        code, region = u.setting(81), tuple(u.settings()[129:190])
+        assert sum(v != 0xFFFF for v in region) == filled[code], (name, u.serial, code)
+        assert blocks.setdefault(code, region) == region, (name, u.serial, code)
 
 
 def test_field_table_is_consistent():
