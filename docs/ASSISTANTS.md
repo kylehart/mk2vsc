@@ -25,8 +25,8 @@ the section checksum. The area is one record and a tail:
     tail   := 0xff padding | ff | u16 free-space counter   (bare, container and stub blocks)
 
 The four bytes just before the length are settings 190 and 191, the grid-code / loss-of-mains words
-(`ff ff ff ff` when no grid code was ever applied, `f5 ff` + a word with low byte 1 and high byte 0 to 3 with one; see
-docs/FIELDS.md). They are part of the settings array, not of the assistant record.
+(`ff ff ff ff` when no grid code was ever applied; with one, the loss-of-mains word and a word carrying the code
+and a save count, `f5 ff` + 0x0001 to 0x0301 on Systems A to D; see docs/FIELDS.md). They are part of the settings array, not of the assistant record.
 
 | Block state | Area bytes (device form) | Meaning |
 |---|---|---|
@@ -48,9 +48,9 @@ is depends on the system.
 On Systems A to D every GUI-installed ESS install carries exactly two records, one on each inverter: 704 bytes and
 1152 bytes. Which inverter gets which follows its role in the pair (the slot bytes at +0x35/+0x37 and
 the low nibble of the flag at +0x36). Settings 128 and 191 just before the record are grid-code words
-set per inverter; on every GUI-authored install they are equal on each inverter (low byte 1, high byte 0 to 3:
-0x0001, 0x0101, 0x0201, 0x0301), and the two inverters of a pair may carry different values (Systems C
-and D) or the same (Systems A and B).
+set per inverter; on every GUI-authored install on Systems A to D they are equal on each inverter (low byte 1,
+the grid code; high byte 0 to 3, a count of grid-code saves: 0x0001, 0x0101, 0x0201, 0x0301), and the two inverters
+of a pair may carry different counts (Systems C and D) or the same (Systems A and B).
 
 Aligned by role, the 1152-byte body is byte-identical across System C, System B and System A. The 704-byte body
 differs by one byte across systems (a primary/secondary flag near the record start). So the payload is a

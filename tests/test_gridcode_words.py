@@ -14,7 +14,39 @@ def test_settings_array_has_192_entries_and_the_area_starts_after_191(good_files
             assert len(u.settings()) == 192
 
 
-def test_grid_code_words_take_only_the_observed_values(home_files):
+def from_our_grafts(name):
+    """The System A and D ESS downloads of 2026-08-13/14: the device storing our byte-grafted installs
+    (docs/ESS_INJECTION.md section 3)."""
+    return "_ess_" in name and name.split("/")[1][:19] in ("system_a_2026-08-13", "system_a_2026-08-14",
+                                                           "system_d_2026-08-13", "system_d_2026-08-14")
+
+
+def test_grid_code_words_carry_the_code_a_counter_and_the_lom_mode(good_files, manifest):
+    """docs/FIELDS.md 128 to 191. 190 is 0xffff, 0xfff5 (LOM B) or 0xfff6 (no LOM detection). Wherever 128 is
+    written its low byte is the grid code. On every device download and GUI export, our grafts excepted, 191
+    carries 128's high byte (the counter), and its low byte is the code for 1 and 5 and 18 for 17."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    seen, lom, grafts_disagree = collections.Counter(), collections.Counter(), 0
+    for name, data in good_files.items():
+        authored = by_file[name]["origin"] in ("download", "gui-export")
+        for u in unit_blocks(RvmsFile.parse(data)):
+            w = grid_code_words(u)
+            code, w128, w191 = w["grid_code"], w["w128"], w["w191"]
+            assert w["w190"] in (0xFFFF, 0xFFF5, 0xFFF6), (name, u.serial, w)
+            lom[w["w190"]] += 1
+            if w128 != 0xFFFF:
+                assert w128 & 0xFF == code, (name, u.serial, w)
+            if authored and from_our_grafts(name):
+                grafts_disagree += not w["words_agree"]
+            elif authored and code:
+                assert w["words_agree"] and w191 >> 8 == w128 >> 8, (name, u.serial, w)
+                assert w191 & 0xFF == {1: 1, 5: 5, 17: 18}[code], (name, u.serial, w)
+            seen[w["state"]] += 1
+    assert seen["never"] and seen["set"] and seen["residual"], seen
+    assert lom[0xFFF6] == 2 and grafts_disagree == 12, (lom, grafts_disagree)
+
+
+def test_systems_a_to_d_grid_code_words_take_only_these_values(home_files):
     seen = collections.Counter()
     for name, data in home_files.items():
         for u in unit_blocks(RvmsFile.parse(data)):

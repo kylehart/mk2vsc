@@ -313,23 +313,31 @@ FIELDS: List[Field] = [
     _f(88, "ubat_dont_charge_V", "UBatDontCharge", 100, "V", HIGH, "Battery voltage below which the charger does not charge (52.00 V here; VEConfigure shows it as the sustain voltage).", f"{RT}; {SCH}: 48.00 to 64.00 V; {XC} calls it the solar & wind priority voltage.", "5200", "rtti + schema"),
     _f(89, "current_sensor_factor", "CurrentSensorFactor", 1, "", LOW, "", f"{RT}; schema unused here.", "0", "rtti"),
     _f(128, "grid_settings_valid_checker_a", "GridSettingsValidCheckerA", 1, "", MEDIUM,
-       "Grid-code word A. 0xffff on blocks that never had a grid code. On every GUI-authored ESS download it equals setting 191 on "
-       "the same inverter: low byte 1, high byte 0 to 3 (0x0001, 0x0101, 0x0201, 0x0301); the two inverters of a pair may differ "
-       "(System C: 1 and 0x0101; System D: 0x0201 and 0x0301) or match (System B: 1 and 1; System A: 0x0101 and 0x0101). On a single bench unit xcellsior reads 1 with LOM type B and 257 with no LOM detection. "
-       "0 or 0xffff on bare blocks after a grid code was removed. Byte-grafted files (never started) show 128 != 191. "
+       "Grid-code word A. 0xffff on blocks that never had a grid code. Low byte: the grid code (setting 81). High byte: rises by "
+       "one on every grid-code save in VEConfigure, a loss-of-mains-only change included (the contributed chain counts 0 to 5; "
+       "Inferred: a change counter); it equals 191's high byte on every block with a grid code set, in every device download and GUI export except the "
+       "downloads of our byte-grafted installs (Systems A and D, 2026-08-13/14). Units of one system may carry different counts (System C: "
+       "0 and 1; System D: 2 and 3; System G: 0, 2 and 0). xcellsior's bench unit read 1 with LOM type B and 257 with no LOM "
+       "detection: the counter, which a LOM change advances; the LOM mode itself is setting 190. "
+       "0 or 0xffff on bare blocks after a grid code was removed; 0x0500 after a VEConfigure reset to defaults. "
        "Named GridSettingsValidCheckerA by VEConfigure (Inferred: the firmware's validity check on the grid-code block, with 191). "
        "Refused by set_settings with no override (GRID_CODE_LOCKED).",
-       f"{RT}; xcellsior FINDINGS 7.4; corpus.", "65535, 1, 257, 65281, 0", "rtti + xcellsior + ours"),
+       f"{RT}; xcellsior FINDINGS 7.4; corpus, contributed toggle chain (mk2vsc-70).",
+       "65535, 1, 257, 513, 769, 65281, 0, 17, 273, 785, 1041, 1280, 5, 261, 517", "rtti + xcellsior + ours + contributed"),
     _f(190, "general_grid_settings_int", "GeneralGridSettingsInt", 1, "", MEDIUM,
-       "Grid-code word B, firmware-managed (wire writes are silently dropped per xcellsior). 0xffff on blocks that never had a grid "
-       "code; 0xfff5 on every grid-coded block here, including the 0x0101 ones (the bench reads 0xfff6 for those); 0xfff5 or 0xffff "
-       "on bare blocks after a grid code was removed.",
-       f"{RT}; xcellsior FINDINGS 7.4/9 (0xfff5 / 0xfff6); corpus.", "65535, 65525", "rtti + xcellsior + ours"),
+       "Grid-code word B, firmware-managed (wire writes are silently dropped per xcellsior): the loss-of-mains detection chosen "
+       "with the grid code. 0xffff on blocks that never had a grid code; 0xfff5 = LOM type B (every grid-coded block of Systems A "
+       "to D); 0xfff6 = no LOM detection (set and cleared by the contributor's 'LOM off' / 'LOM B' saves, mk2vsc-70); 0xfff5 or "
+       "0xffff on bare blocks after a grid code was removed.",
+       f"{RT}; xcellsior FINDINGS 7.4/9 (0xfff5 / 0xfff6); corpus; contributed toggle chain (mk2vsc-70).", "65535, 65525, 65526",
+       "rtti + xcellsior + ours + contributed"),
     _f(191, "grid_settings_valid_checker_b", "GridSettingsValidCheckerB", 1, "", MEDIUM,
-       "Grid-code word C. 0xffff on blocks that never had a grid code; equals setting 128 on every GUI-authored ESS download (low byte 1, "
-       "high byte 0 to 3, per inverter; see 128); 0 or 0xff00 on bare blocks after a grid code was removed. "
+       "Grid-code word C. 0xffff on blocks that never had a grid code. High byte: the same counter as 128's (see 128). Low byte: "
+       "the grid code for codes 0, 1 and 5 and 18 for code 17 (Inferred: a check value, not a copy). So 128 == 191 for codes "
+       "0, 1 and 5 and 191 = 128 + 1 for 17. 0 or 0xff00 on bare blocks after a grid code was removed. "
        "Refused by set_settings with no override (GRID_CODE_LOCKED; docs/SAFETY.md, docs/HISTORY.md 2026-09-04).",
-       f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus.", "65535, 1, 257, 0, 65280", "rtti + xcellsior + ours"),
+       f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus; contributed toggle chain (mk2vsc-70).",
+       "65535, 1, 257, 513, 769, 65281, 0, 65280, 18, 274, 786, 1042, 1280, 5, 261, 517", "rtti + xcellsior + ours + contributed"),
 ]
 FIELDS += [_f(n, f"not_defined_yet_{127 - n}", EPROM_NAMES[n], 1, "", UNKNOWN, "Reserved slot; 0 on every block.", RT, "0", "rtti") for n in range(90, 128)]
 FIELDS += [_f(n, f"grid_settings_int{n - 129}", EPROM_NAMES[n], 1, "", UNKNOWN, "Grid-code parameter block, written by the grid-code step in VEConfigure: 0xffff when setting 81 is 0 or 1 (none, Other); "

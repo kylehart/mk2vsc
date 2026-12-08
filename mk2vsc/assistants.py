@@ -90,11 +90,14 @@ def parse_assistant_area(u: UnitBlock) -> Dict:
 def grid_code_words(u: UnitBlock) -> Dict:
     """Settings 81, 128, 190 and 191: the grid-code words, with the state the corpus supports.
 
-    state: ``never`` (81 = 0 and all three words 0xffff: no grid code was ever applied), ``set`` (81 = 1;
-    the words are populated and 128/191 follow the inverter's role in the pair), ``residual`` (81 = 0 but at
-    least one word is not 0xffff: a grid code was applied and later removed; the firmware keeps some words).
-    Which loss-of-mains mode a value encodes is documented for a single bench unit (xcellsior FINDINGS 7.4)
-    and is not asserted here.
+    state: ``never`` (81 = 0 and all three words 0xffff: no grid code was ever applied), ``set`` (81 is a grid
+    code; the words are populated), ``residual`` (81 = 0 but at least one word is not 0xffff: a grid code was
+    applied and later removed, or reset to defaults; the firmware keeps some words).
+
+    ``counter`` is the high byte of 128, which VEConfigure advances on every grid-code save; ``words_agree`` is
+    true when 191 carries the same counter and 128's low byte is the grid code, as on every device download and
+    GUI export in the corpus except those of our byte-grafted installs (docs/FIELDS.md 128 to 191). ``lom`` names
+    setting 190's loss-of-mains detection where it is known.
     """
     s81, s128, s190, s191 = (u.setting(i) for i in (81, 128, 190, 191))
     words = f"128={s128:#06x} 190={s190:#06x} 191={s191:#06x}"
@@ -104,10 +107,15 @@ def grid_code_words(u: UnitBlock) -> Dict:
         state, summary = "residual", f"no grid code, words residual ({words})"
     else:
         state, summary = "set", f"grid code {s81} ({words})"
-        if s128 != s191:
-            summary += "; 128 != 191, not seen on any GUI-authored download"
+    agree = s128 != 0xFFFF and (s128 >> 8) == (s191 >> 8) and (s128 & 0xFF) == s81
+    if state == "set" and not agree:
+        summary += "; 128 and 191 disagree (counter or code), seen only on our byte-grafted installs"
     return {"grid_code": s81, "w128": s128, "w190": s190, "w191": s191, "state": state, "summary": summary,
-            "words_agree": s128 == s191}
+            "counter": None if s128 == 0xFFFF else s128 >> 8, "lom": LOM.get(s190), "words_agree": agree}
+
+
+#: Setting 190, the loss-of-mains detection chosen with the grid code (docs/FIELDS.md 190).
+LOM = {0xFFF5: "LOM type B", 0xFFF6: "no LOM detection"}
 
 
 def _sha8(b: bytes) -> str:

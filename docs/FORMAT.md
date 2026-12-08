@@ -353,7 +353,7 @@ area   := len(2) | body[len] | tail
 ```
 
 The four bytes before `len` are settings 190 and 191, the grid-code / loss-of-mains words (0xffff = not
-applicable; 0xfff5 and 0x0001 / 0x0101 once a grid code has been applied; see docs/FIELDS.md). They are
+applicable; 0xfff5 or 0xfff6 and the code with a save count once a grid code has been applied; see docs/FIELDS.md). They are
 settings, not part of the record.
 
 Every block of Systems A to D fits one of these shapes (settings 190/191 shown first for orientation). The
@@ -365,7 +365,7 @@ records of the other systems are in docs/ASSISTANTS.md 2; System I's bare blocks
 | bare, grid code removed | `f5 ff 00 00`, `f5 ff 00 ff` or `ff ff 00 00` \| `00 00` + `ff 00 0b` | bare blocks on which a grid code was once applied: some words stay (residual) |
 | 6-byte container | `ff ff ff ff` \| `06 00` + `a7 fe 00 00 57 01` + `ff fa 0a` | two files written by an older tool build (see docs/FIXTURES.md) |
 | stub | `ff ff ff ff` \| `40 00` + `a7 fe 00 00 57 01` + 56 × `ff` + `c0 0a`, then `ff 40 0a` | what VEConfigure wrote on both inverters after accepting a transplanted assistant and discarding it |
-| GUI-installed ESS | `f5 ff` + a word with low byte 1 and high byte 0 to 3 (settings 190/191) \| `c0 02` + 704-byte body, or `80 04` + 1152-byte body, then a 72-byte tail | every working ESS install (one record per inverter; the pair holds one of each). Settings 128 and 191 read 1 or 0x0101, equal to each other on every GUI-authored block, set per inverter |
+| GUI-installed ESS | `f5 ff` + a word with low byte 1 and high byte 0 to 3 (settings 190/191) \| `c0 02` + 704-byte body, or `80 04` + 1152-byte body, then a 72-byte tail | every working ESS install (one record per inverter; the pair holds one of each). On Systems A to D settings 128 and 191 read 0x0001 to 0x0301 (grid code 1, a per-inverter save count), equal to each other on every GUI-authored block |
 
 **Observed.** On bare, container and stub blocks the tail is `ff` + u16, and that u16 plus the body length
 is 2816 on every block of Systems A to H and 4096 on both blocks of the System I Quattro. **Inferred.** The u16 is a remaining-space counter over an
@@ -428,7 +428,7 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * header bytes +0x1f..+0x34
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
-* settings 128..189 (0xffff on bare blocks; the GUI ESS install writes a value with low byte 1 and high byte 0 to 3 into 128, equal to 191; 129 to 189 hold the grid code's parameter block, 0xffff unless a named standard is selected, docs/FIELDS.md): what each parameter word means
+* settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means; what 191's low byte checks (18 for code 17)
 * the `00`/`03` unit index pair on the one parallel file; the flag's high nibble `5` on format 1.30 (§3.1.1)
 * the firmware word's high byte (§3.3): meaning, and whether a device accepts a file that carries it
 * schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 2209 bytes on System I to 4001; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file

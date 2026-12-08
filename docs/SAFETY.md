@@ -89,9 +89,9 @@ by the dealer or distributor. That is their credential and their responsibility.
 attempt to reproduce, derive, or bypass it, and will not accept contributions that do.
 
 In the file the grid code is setting 81, a settings block 129 to 189, and three words the firmware keeps
-with it: 128 and 191, which VEConfigure names `GridSettingsValidCheckerA/B` and which are equal on each
-inverter of every GUI-authored ESS download in the corpus and unequal on every never-started graft
-(`tests/test_claims.py`), and 190. `set_settings` refuses all
+with it: 128 and 191, which VEConfigure names `GridSettingsValidCheckerA/B`, which carry the grid code and a count
+of grid-code saves, and whose counts agree on every inverter that carries a grid code, in every device download and
+GUI export in the corpus except our never-started grafts (`tests/test_gridcode_words.py`), and 190, the loss-of-mains detection. `set_settings` refuses all
 of them (`fields.GRID_CODE_LOCKED`) and there is no override flag. Observed: on 2026-09-04 a live
 System A, ESS running, grid code set, took a device-form file that changed only setting 191 from
 0x0101 to 0xff00 on both inverters; the file was not refused before the reset began, the dialog ran
