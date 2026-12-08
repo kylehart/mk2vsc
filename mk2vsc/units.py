@@ -76,10 +76,28 @@ MIN_PAYLOAD_DEVICE = SETTINGS_END_DEVICE - PREFIX_LEN               # 454: paylo
 
 ASSISTANT_FLAGS = {0xE4, 0xE5}   # the split-phase pair values the writer-side tools (assistant, upload_form) handle
 BARE_FLAGS = {0xF4, 0xF5}
+# (phase byte, unit index) of the two blocks of every split-phase pair in the corpus: the only shape the assistant
+# transforms (assistant, upload_form, experimental.ess_graft) were derived on and run on hardware.
+SPLIT_PHASE_PAIR_SLOTS = ((0x00, 0), (0x86, 1))
 
 # Phase byte (+0x35) labels.  Observed: 00 on every single-unit block; 00 / 86 on the two blocks of a split-phase
 # pair (corpus); 00 / 04 / 08 on three-phase files, cycling with the unit index.  Inferred: the L1/L2/L3 reading.
 PHASE_LABELS = {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x86: "L2 (split-phase)"}
+
+
+def split_phase_pair_refusal(units) -> Optional[str]:
+    """Why the assistant transforms do not take these blocks, or None when they are a split-phase pair.
+
+    Removal, reinstall and the upload-form conversion were derived on, and run on, split-phase pairs only (two
+    inverters in slots (00, 0) and (86, 1); System D, 2026-09-04).  Two-phase pairs carry the same flags e4/e5
+    with phase byte 04 or 08 (mk2vsc-73), and split-phase pairs in other modes carry other phase bytes, so the
+    flags alone do not identify the shape.  Whether the blocks carry an assistant is a separate check."""
+    if sorted(u.slot for u in units) == sorted(SPLIT_PHASE_PAIR_SLOTS):
+        return None
+    flags = " ".join(f"{u.assistant_flag:02x}" for u in units)
+    phases = " ".join(f"{u.phase_byte:02x}" for u in units)
+    return (f"the assistant transforms are derived and tested on split-phase pairs only (two inverters, phase bytes "
+            f"00 and 86); this file has {len(units)} inverter(s) with flags {flags} and phase bytes {phases}")
 
 
 def high_byte_note(high: int) -> str:

@@ -29,7 +29,7 @@ import struct
 from typing import Optional
 
 from .sections import RvmsFile, SECTION_DATA
-from .units import unit_blocks, OFF_ASSISTANT_FLAG, ASSISTANT_FLAGS
+from .units import unit_blocks, OFF_ASSISTANT_FLAG, ASSISTANT_FLAGS, split_phase_pair_refusal
 from .upload_form import to_upload_form, TransformRefused
 
 GRID_CODE_WORDS = (81, 128, 190, 191)
@@ -56,6 +56,9 @@ def remove_assistant(device: bytes, timestamp: Optional[int] = None) -> bytes:
     units = unit_blocks(f)
     if any(u.is_upload_form for u in units):
         raise AssistantRefused("input must be a device download, not an upload-form file")
+    shape = split_phase_pair_refusal(units)
+    if shape:
+        raise AssistantRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):
         raise AssistantRefused("no assistant on every inverter; nothing to remove")
     up = RvmsFile.parse(to_upload_form(device, timestamp=timestamp))
@@ -89,6 +92,9 @@ def reinstall_assistant(device_with_assistant: bytes, timestamp: Optional[int] =
     if not f.all_checksums_ok:
         raise AssistantRefused("input checksums invalid")
     units = unit_blocks(f)
+    shape = split_phase_pair_refusal(units)
+    if shape:
+        raise AssistantRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):
         raise AssistantRefused("the source download must carry the assistant on every inverter")
     try:

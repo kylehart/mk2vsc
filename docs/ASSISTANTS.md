@@ -157,6 +157,14 @@ with the assistant flag cleared, the grid code and its words (81, 128, 190, 191)
 assistant area. `reinstall` takes an earlier download of the same system that had the assistant and writes
 it in upload form; settings, grid code and records travel with it. Both, uploaded, reset the VE.Bus.
 
+Both take split-phase pairs only: two inverters whose blocks sit in slots (phase byte `00`, unit 0) and (`86`,
+unit 1), the shape of every system they were derived on and run on. Any other file is refused, saying so and
+naming its flags and phase bytes (`units.split_phase_pair_refusal`). That includes two-phase pairs, which carry
+the same assistant flags e4/e5 with phase byte `04` or `08` and whose records follow the same template
+(mk2vsc-73), split-phase pairs in another phase mode (phase byte other than `86`), single units and three-phase
+systems. Whether the transforms are right for those shapes is Unknown: no file built for one has been uploaded.
+The experimental graft takes the same shape only.
+
 What happens on upload, as observed on System D on 2026-09-04, is the device's normal behaviour for any
 assistant change and is not specific to files from this toolkit: a file saved from VEConfigure's GUI goes
 through the same reset and the same delays. The dialog shows "Configuring, Status: Resetting VE.Bus

@@ -39,7 +39,7 @@ import time
 from typing import Dict, List, Optional, Tuple
 
 from .sections import RvmsFile, SECTION_DATA
-from .units import unit_blocks, UnitBlock, OFF_BLOB, OFF_SAVE_TS_DEVICE, ASSISTANT_FLAGS
+from .units import unit_blocks, UnitBlock, OFF_BLOB, OFF_SAVE_TS_DEVICE, ASSISTANT_FLAGS, split_phase_pair_refusal
 
 BLOB12 = bytes.fromhex("010008004a3981804e93d70c")
 HDR = len(SECTION_DATA) + 4          # name + next-pointer: bytes of a block that are not payload
@@ -84,6 +84,9 @@ def to_upload_form(device: bytes, reference: Optional[bytes] = None, timestamp: 
     units = unit_blocks(f)
     if any(u.is_upload_form for u in units):
         raise TransformRefused("input is already in upload form")
+    shape = split_phase_pair_refusal(units)
+    if shape:
+        raise TransformRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):
         raise TransformRefused("this transform is only derived for blocks that carry an assistant")
     ref_by_slot: Dict[tuple, UnitBlock] = {}
