@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from .sections import RvmsFile, SECTION_MK2
-from .units import units_by_serial, unit_blocks, split_phase_pair_refusal
+from .units import units_by_serial, unit_blocks, SPLIT_PHASE_PAIR_SLOTS
 from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED, fitted
 from .assistants import parse_assistant_area
 from .schema import schema_of, nominal_voltage
@@ -48,7 +48,7 @@ def format_version(f: RvmsFile) -> str:
 
 def untested_on_hardware(data: bytes) -> List[str]:
     """How this file differs from the systems every uploaded settings edit ran on: split-phase pairs of 48 V,
-    120 V MultiPlus units on firmware 2729560, format 1.33.  Empty for those.
+    120 V MultiPlus units on firmware 2729560, format 1.33, with the corpus block header.  Empty for those.
 
     The writer still edits such a file once every guard passes: changing a u16 in the settings array and
     recomputing the section checksums is the same operation on every layout mk2vsc reads, and ``_verified``
@@ -57,10 +57,11 @@ def untested_on_hardware(data: bytes) -> List[str]:
     f, by_serial, schema, nominal = _prepare(data)
     units = list(by_serial.values())
     out = []
-    shape = split_phase_pair_refusal(units)
-    if shape:
+    if sorted(u.slot for u in units) != sorted(SPLIT_PHASE_PAIR_SLOTS):
         phases = " ".join(f"{u.phase_byte:02x}" for u in units)
         out.append(f"{len(units)} inverter(s) with phase bytes {phases} (the tested pairs have 00 and 86)")
+    if any(u.header_shift for u in units):
+        out.append("the block header two bytes shorter than on the tested systems")
     firmwares = sorted({u.firmware_version for u in units})
     if firmwares != [TESTED_FIRMWARE]:
         out.append(f"firmware {', '.join(str(x) for x in firmwares)}")

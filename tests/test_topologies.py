@@ -291,7 +291,8 @@ def test_slot_is_the_phase_and_unit_bytes(good_files):
     properties read, or those two representations drift."""
     for name, data in good_files.items():
         for u in unit_blocks(RvmsFile.parse(data)):
-            assert u.slot == (u.phase_byte, u.unit_index) == (u.raw[0x35], u.raw[0x37]), name
+            h = u.header_shift
+            assert u.slot == (u.phase_byte, u.unit_index) == (u.raw[0x35 + h], u.raw[0x37 + h]), name
 
 
 def test_phase_labels_cover_the_observed_values_and_nothing_else():
