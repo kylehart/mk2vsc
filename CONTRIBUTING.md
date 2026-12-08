@@ -25,7 +25,9 @@ That names a field. Screenshots of a VEConfigure tab serve the same purpose.
 
 Files themselves are welcome too: docs/donate.md says what to send, what we do with a file, and the consent
 sentence to include. A donated file is run through `tools/validate_dir.py` locally and only aggregate results
-are published; it enters the fixture corpus, pseudonymised, only with your written consent.
+are published; it enters the fixture corpus, pseudonymised, only with your written consent. A file you attach
+to a public issue, pull request or discussion is already published by you, and may be added to the fixture
+corpus as it is: attach only files you are entitled to publish, with the serials pseudonymised.
 
 
 ## AI assistance, disclosed
@@ -135,7 +137,8 @@ An `.rvms` file contains the serial number of every inverter in the system, the 
 save timestamps, and the configuration. It does not contain VRM credentials, the grid-code password,
 Wi-Fi settings or personal data. Even so:
 
-* Only commit files from systems you own or are explicitly permitted to share.
+* Only commit or attach publicly files from systems you own or are explicitly permitted to share. A public
+  attachment may be added to the fixture corpus without a further request.
 * Strip identifying material from the file name (we dropped the VRM portal ID from ours).
 * Do not include VRM portal IDs, site IDs, addresses, property or building names, or people's names in
   manifest notes or docs. Refer to installations by a public alias (System A, System B, ...).

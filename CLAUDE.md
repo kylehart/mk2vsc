@@ -51,8 +51,10 @@ of these rules is docs/PRACTICES.md; this file is the operational checklist.
   companies or people other than the maintainer, and the names of the properties or buildings the
   systems serve. Systems are System A, B, C, D (fixtures `system_a` ... `system_d`); the mapping to
   real names lives outside this repository. Run `tools/leakscan.sh` before every push.
-- Files from systems we are not entitled to publish. Contributor files need the contributor's explicit
-  statement that they may be published (the issue template asks).
+- Files from systems we are not entitled to publish. A file a contributor has attached publicly (a GitHub
+  issue, pull request or discussion) may join the fixture corpus: the public attachment is enough (Kyle,
+  2026-12-08). A file sent privately (email, docs/donate.md) needs the contributor's consent sentence.
+  Either way the serials are pseudonymised and `tools/leakscan.sh` passes before it is committed.
 - Dependencies. The package stays zero-dependency; test tooling is the only dev dependency.
 
 ## 5. Releases
