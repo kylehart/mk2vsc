@@ -7,13 +7,14 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 from .sections import RvmsFile
-from .units import unit_blocks, N_SETTINGS
+from .units import unit_blocks, check_layout, N_SETTINGS
 from .fields import BY_ID, UNKNOWN
 from .assistants import parse_assistant_area
 
 
 def decode_bytes(data: bytes, include_unknown: bool = True, include_raw_settings: bool = False) -> Dict:
     f = RvmsFile.parse(data)
+    check_layout(f)   # refuse by name (SectionTooShort, ConflictingSchemas, UnsupportedLayout) before decoding
     out: Dict = {
         "length": f.length,
         "sections": [

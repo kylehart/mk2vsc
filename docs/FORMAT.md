@@ -44,13 +44,21 @@ next     := absolute offset of the NEXT section's u16 prefix; equals file length
 checksum := sum of 32-bit LE words over [section_start, checksum_start), mod 2**32
 ```
 
-The sections always appear in this order:
+In every corpus file the sections appear in this order:
 
 | Section | Payload | Count |
 |---|---|---|
 | `Mk2vscInfo` | 10 bytes: `u32 1`, `u16 4`, `"1.33"` | 1 |
 | `BareSettingInfo` | 4001 bytes, byte-identical across all 88 files: the settings schema (scale, offset, default, min, max per setting) | 1 |
 | `BareSettingData` | one inverter's configuration | one per inverter (2 in every corpus file; 1, 3 and 6 in the synthetic files; 1 to 6 on the files run through `tools/validate_dir.py`) |
+
+**Observed** on one file outside the corpus, a three-unit download attached to mk2vsc-70: a second
+`BareSettingInfo` after the first block (`Mk2vscInfo, BareSettingInfo, BareSettingData, BareSettingInfo,
+BareSettingData, BareSettingData`), from firmware 2623570 where the first is from 2698570. The 192 records of the
+two are identical. **Unknown:** which blocks each one describes; neither firmware word in the blocks maps them
+(mk2vsc-72). mk2vsc reads a file with several schemas when their records are identical, and refuses it as
+`ConflictingSchemas` (docs/ERRORS.md) when they differ, so no block is decoded or range-checked against the wrong
+schema. tests/test_two_schemas.py builds both cases from a corpus download.
 
 A real header, from `fixtures/system_a/system_a_2026-07-20_download_bare_deviceform_1.rvms`:
 

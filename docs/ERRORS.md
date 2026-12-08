@@ -222,6 +222,20 @@ or tool build whose block header differs from every one we hold, so mk2vsc canno
 will not guess. What to do: run `mk2vsc validate` on it and open a "fixture wanted" issue with the message; a
 shared file names the layout for everyone. Confidence: the four checks are Observed on every block we hold.
 
+### ConflictingSchemas  "the file carries N BareSettingInfo sections (firmware ...) whose records differ at setting(s) ..."
+
+The file carries more than one `BareSettingInfo` (settings schema) section and their records (scale, offset,
+default, min, max) differ at the settings named. Nothing in an inverter block says which schema it follows
+(docs/FORMAT.md 1, mk2vsc-72), so mk2vsc does not pick one. `show`, `census`, `check`, `verify`, `edit`,
+`diagnose` (status `unparseable`), `mk2vsc.load` and `decode_bytes` refuse the file with it; `validate` still
+reports the container and checksums. A file whose schemas have identical records is read, and `census` says it
+carries them. The class is `mk2vsc.ConflictingSchemas`, a `RvmsParseError`.
+
+Device state: nothing written; mk2vsc only read the file. What it means: a system whose units report different
+schemas; we have seen two schemas in one file only with identical records. What to do: run `mk2vsc validate` on
+it and attach the file to mk2vsc-72; a file with differing schemas is the evidence that would show how blocks
+map to schemas. Confidence: the refusal is tested on a file built from a corpus download.
+
 ## Quick table
 
 | Message | Written? | First action | Confidence |
@@ -239,4 +253,5 @@ shared file names the layout for everyone. Confidence: the four checks are Obser
 | "switch as group" | n/a | set grid code first | observed + documented |
 | "not all assistants configured" | n/a | finish the wizard | observed |
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
+| ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
 | UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |

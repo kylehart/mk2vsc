@@ -10,7 +10,8 @@ Observed file grammar (every file in the 92-file corpus, no exceptions)::
     checksum := 32-bit little-endian word sum over [section_start, checksum_start), mod 2**32.
                 A trailing partial word (span not a multiple of 4) is zero-padded on the high side.
 
-Sections seen, always in this order:
+Sections seen, in this order in every corpus file (a file from another system carries a second
+``BareSettingInfo`` after its first block; ``schema.schema_of``)::
 
     Mk2vscInfo       payload: u32 (=1) | u16 len | "1.33"          -- format/tool version
     BareSettingInfo  payload: 4001 bytes (0xfa1), byte-identical across every file we hold (a template/schema)
@@ -74,6 +75,26 @@ class UnsupportedLayout(RvmsParseError):
 
     def __reduce__(self):
         return (UnsupportedLayout, (self.section, self.check, self.found))
+
+
+class ConflictingSchemas(RvmsParseError):
+    """The file carries more than one ``BareSettingInfo`` section and their records differ.
+
+    Raised by ``schema.schema_of`` and ``units.check_layout``.  Nothing in a block says which schema it follows
+    (mk2vsc-72), so mk2vsc refuses the file rather than decode or range-check a block against the wrong one.
+    ``firmwares`` lists each section's firmware number, ``settings`` the setting ids whose records differ.
+    """
+
+    def __init__(self, firmwares: tuple, settings: tuple):
+        self.firmwares, self.settings = tuple(firmwares), tuple(settings)
+        shown = ", ".join(str(s) for s in self.settings[:10]) + (" ..." if len(self.settings) > 10 else "")
+        super().__init__(f"the file carries {len(self.firmwares)} BareSettingInfo sections (firmware "
+                         f"{', '.join(str(x) for x in self.firmwares)}) whose records differ at setting(s) {shown}; "
+                         "nothing in a block says which one it follows, so mk2vsc refuses the file rather than decode "
+                         "against the wrong one; see docs/ERRORS.md, ConflictingSchemas.")
+
+    def __reduce__(self):
+        return (ConflictingSchemas, (self.firmwares, self.settings))
 
 
 def sum32_le(data: bytes, start: int = 0, end: Optional[int] = None) -> int:
