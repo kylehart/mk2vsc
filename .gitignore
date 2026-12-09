@@ -9,3 +9,5 @@ build/
 .DS_Store
 # never commit device files you did not mean to publish
 /scratch/
+# the leak scan's private term list (tools/leakscan.sh); never commit it
+/tools/leakscan.local

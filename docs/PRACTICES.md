@@ -52,7 +52,12 @@ Everything that matters is on GitHub, in the open:
 The fixture corpus consists of real device files and therefore carries inverter serial numbers and save
 timestamps. It carries nothing else that identifies anyone: no VRM identifiers, no credentials, no
 names. Installations are referred to by public aliases (System A to System D), never by the name of
-the property or building they serve. `tools/leakscan.sh` runs before every push. A file a contributor attaches publicly to an issue, pull
+the property or building they serve. `tools/leakscan.sh` runs before every push. It checks for shapes that
+never belong here (real-format serials, VRM identifiers, credential names, email addresses, token formats)
+and, on the maintainer's machine, for the names that must never be published. Those names are kept in an
+untracked local file (`tools/leakscan.local`), not in the script, since a list in a public file would publish
+them; without that file the scan fails. CI and contributors run `tools/leakscan.sh --generic-only`, which runs
+the shape checks alone. A file a contributor attaches publicly to an issue, pull
 request or discussion may be added to the fixture corpus: the public attachment is the permission. A file
 sent privately enters the corpus only with the contributor's written consent (docs/donate.md).
 

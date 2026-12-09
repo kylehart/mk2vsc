@@ -50,7 +50,10 @@ of these rules is docs/PRACTICES.md; this file is the operational checklist.
 - VRM portal IDs, VRM site IDs, tokens, passwords, the grid-code password, email addresses, names of
   companies or people other than the maintainer, and the names of the properties or buildings the
   systems serve. Systems are System A, B, C, D (fixtures `system_a` ... `system_d`); the mapping to
-  real names lives outside this repository. Run `tools/leakscan.sh` before every push.
+  real names lives outside this repository. Run `tools/leakscan.sh` before every push. It reads the names
+  it refuses from `tools/leakscan.local`, which is gitignored (a linked worktree uses the main checkout's),
+  and fails without it. Never copy those names into the repository, a commit message, an issue or a PR.
+  `--generic-only` is for CI and contributors; on the maintainer's machine a missing list is fixed, not skipped.
 - Files from systems we are not entitled to publish. A file a contributor has attached publicly (a GitHub
   issue, pull request or discussion) may join the fixture corpus: the public attachment is enough (Kyle,
   2026-12-08). A file sent privately (email, docs/donate.md) needs the contributor's consent sentence.
