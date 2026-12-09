@@ -5,7 +5,7 @@ setting).  These tests pin what we claim about it, on every fixture.
 from mk2vsc.sections import RvmsFile
 from mk2vsc.units import unit_blocks
 from mk2vsc.schema import schema_of, parse_schema, N_RECORDS, firmware_of_schema
-from mk2vsc.fields import FIELDS, BY_ID, CONFIRMED, HIGH, MEDIUM
+from mk2vsc.fields import FIELDS, BY_ID, CONFIRMED, HIGH, MEDIUM, fitted, follows_schema
 
 
 def test_schema_parses_on_every_fixture(good_files):
@@ -31,21 +31,30 @@ def _one_file_per_schema(good_files):
     return list(seen.values())
 
 
-def test_known_scales_agree_with_the_schema(good_files):
-    """fields.py decodes with fixed constants; every schema in the corpus must agree with them."""
+def test_known_scales_agree_with_every_schema(good_files):
+    """No field mk2vsc decodes by the schema rule (fields.follows_schema) has a fixed scale that a schema we hold
+    contradicts (fields.schema_scale).  A contradiction would be marked and never encoded (tests/test_schema_fit.py)."""
     for name, f in _one_file_per_schema(good_files):
+        for fld in fitted(schema_of(f)).values():
+            assert not fld.schema_mismatch, (name, fld.name, fld.schema_mismatch)
+
+
+def test_the_fixed_offsets_are_those_of_the_systems_a_to_d_schema(home_files):
+    """fields.py's raw_offset is the offset in the 2729560 schema.  Other schemas may differ (setting 46 on 230 V
+    units, mk2vsc-71); readers and the writer take each file's own offset (fields.fit)."""
+    for name, f in _one_file_per_schema(home_files):
         sch = schema_of(f)
         for fld in FIELDS:
-            if fld.confidence not in (CONFIRMED, HIGH, MEDIUM) or fld.bits:
-                continue
-            r = sch[fld.id]
-            if r.unused:
-                continue   # e.g. setting 49 (AC input 2) has no schema entry on a MultiPlus
-            if fld.period:
-                assert r.scale == -fld.scale // 1000, (name, fld.name)   # period in 1/2500 ms; Hz = 2500000 / raw
-            elif fld.scale != 1.0:
-                assert r.scale == -fld.scale, (name, fld.name, r.scale, fld.scale)
-            assert r.offset == fld.raw_offset, (name, fld.name, r.offset, fld.raw_offset)
+            if follows_schema(fld) and not sch[fld.id].unused:
+                assert sch[fld.id].offset == fld.raw_offset, (name, fld.name, sch[fld.id].offset, fld.raw_offset)
+
+
+def test_fitted_fields_decode_with_each_files_own_offset(good_files):
+    for name, f in _one_file_per_schema(good_files):
+        sch = schema_of(f)
+        for fld in fitted(sch).values():
+            if follows_schema(fld) and not sch[fld.id].unused:
+                assert fld.raw_offset == sch[fld.id].offset, (name, fld.name)
 
 
 def test_schema_examples():

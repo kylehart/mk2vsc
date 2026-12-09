@@ -40,7 +40,7 @@ import struct
 from dataclasses import dataclass
 from typing import List, Optional
 
-from .sections import RvmsFile, SECTION_INFO, SectionTooShort
+from .sections import RvmsFile, SECTION_INFO, SectionTooShort, ConflictingSchemas
 
 HEADER_LEN = 11
 RECORD_LEN = 10
@@ -100,8 +100,26 @@ def parse_schema(info_payload: bytes) -> List[SettingInfo]:
     return out
 
 
+def schema_payloads(f: RvmsFile) -> List[bytes]:
+    """The payload of every ``BareSettingInfo`` section, in file order.  One in every file from Systems A to D;
+    a file from another system carries two (mk2vsc-72)."""
+    return [s.payload for s in f.sections if s.name == SECTION_INFO]
+
+
 def schema_of(f: RvmsFile) -> List[SettingInfo]:
-    return parse_schema(f.section(SECTION_INFO).payload)
+    """The file's schema.  ``KeyError`` when there is no ``BareSettingInfo``; ``ConflictingSchemas`` when there
+    are several and their records differ.  Several with identical records read as one (the records are what
+    decoding and range checks use; the firmware number in each header may differ)."""
+    payloads = schema_payloads(f)
+    if not payloads:
+        raise KeyError(SECTION_INFO)
+    schemas = [parse_schema(p) for p in payloads]
+    first = schemas[0]
+    differ = sorted({r.id for other in schemas[1:] for r, q in zip(first, other) if r != q})
+    if differ:
+        raise ConflictingSchemas(tuple(firmware_of_schema(p) for p in payloads), tuple(differ))
+    return first
+
 
 
 def firmware_word_of_schema(info_payload: bytes) -> int:

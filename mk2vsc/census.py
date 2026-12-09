@@ -6,8 +6,8 @@ from typing import Tuple
 from .sections import RvmsFile, RvmsParseError
 from .units import unit_blocks, check_layout, high_byte_note
 from .assistants import parse_assistant_area, grid_code_words
-from .schema import schema_of, firmware_of_schema, firmware_word_of_schema
-from .fields import BY_ID
+from .schema import schema_of, schema_payloads, firmware_of_schema, firmware_word_of_schema
+from .fields import fitted
 
 KEY_SETTINGS = [2, 3, 4, 5, 6, 11, 54, 58, 62, 64, 65]
 
@@ -33,10 +33,15 @@ def census_text(data: bytes, name: str) -> Tuple[str, bool]:
         info = f.section(b"BareSettingInfo").payload
         info_fw = firmware_of_schema(info)
         schema_txt = f"parsed ({len(sch)} records, firmware {info_fw}{high_byte_note(firmware_word_of_schema(info) >> 24)})"
+        more = schema_payloads(f)[1:]
+        if more:
+            schema_txt += (f"; {len(more) + 1} BareSettingInfo sections with identical records (firmware "
+                           f"{', '.join(str(firmware_of_schema(p)) for p in [info] + more)})")
     except Exception as e:  # noqa: BLE001
         sch = None
         schema_txt = f"NOT PARSED ({e})"
     units = unit_blocks(f)
+    by_id = fitted(sch)
     lines.append(f"{name}: {f.length} bytes, {len(f.sections)} sections, checksums {cks}, "
                  f"format {version}, schema {schema_txt}, {len(units)} inverter(s)")
     for u in units:
@@ -56,7 +61,7 @@ def census_text(data: bytes, name: str) -> Tuple[str, bool]:
                      f"assistant: {asst['summary']}; {gcw['summary']}{in_range}")
         cells = []
         for k in KEY_SETTINGS:
-            fld = BY_ID[k]
+            fld = by_id[k]
             v = fld.decode(u.setting(k))
             cells.append(f"{fld.name}={v:g}{fld.unit}" if isinstance(v, float) else f"{fld.name}={v}{fld.unit}")
         lines.append("    " + "  ".join(cells))

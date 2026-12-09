@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List
 
-from .fields import FIELDS, CONFIRMED, HIGH, Field
+from .fields import CONFIRMED, HIGH, Field, fitted
 from .schema import SettingInfo
 from .units import UnitBlock, N_SETTINGS
 
@@ -59,7 +59,7 @@ def at_limits(u: UnitBlock, schema: List[SettingInfo]) -> List[LimitHit]:
     default.  Empty on a normally commissioned file."""
     out: List[LimitHit] = []
     by_id = {r.id: r for r in schema}
-    for f in FIELDS:
+    for f in fitted(schema).values():
         if f.id >= N_SETTINGS or f.bits or f.unit not in PHYSICAL_UNITS or f.confidence not in (CONFIRMED, HIGH):
             continue
         r = by_id.get(f.id)

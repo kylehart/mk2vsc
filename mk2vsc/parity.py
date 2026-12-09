@@ -62,7 +62,7 @@ Honest limits
 from dataclasses import dataclass, field as _dc_field
 from typing import Dict, List, Optional
 
-from .fields import FIELDS, GRID_CODE_LOCKED
+from .fields import GRID_CODE_LOCKED, fields_of
 from .sections import RvmsFile
 from .units import N_SETTINGS, UnitBlock, unit_blocks
 
@@ -226,7 +226,9 @@ def parity_report_bytes(data: bytes) -> ParityReport:
     """
     rep = ParityReport()
     try:
-        blocks: List[UnitBlock] = list(unit_blocks(RvmsFile.parse(data)))
+        f = RvmsFile.parse(data)
+        blocks: List[UnitBlock] = list(unit_blocks(f))
+        by_id = fields_of(f)
     except Exception as exc:
         rep.comparable = False
         rep.reason = f"file could not be parsed ({exc})"
@@ -268,8 +270,6 @@ def parity_report_bytes(data: bytes) -> ParityReport:
     firmwares = {b.serial: b.firmware_version for b in blocks}
     if len(set(firmwares.values())) > 1:
         rep.firmware = firmwares
-
-    by_id = {f.id: f for f in FIELDS}
 
     for sid in range(N_SETTINGS):
         values = {b.serial: b.setting(sid) for b in blocks}

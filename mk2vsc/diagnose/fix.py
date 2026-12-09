@@ -103,10 +103,12 @@ def intent_for_check(intent: dict, corrected: bytes) -> dict:
     bit edits are not expressible and are listed under ``bit_edits`` for the reader."""
     from ..sections import RvmsFile
     from ..units import units_by_serial
-    units = units_by_serial(RvmsFile.parse(corrected))
+    from ..fields import fields_of
+    cf = RvmsFile.parse(corrected)
+    units, fields = units_by_serial(cf), fields_of(cf)
     settings = {}
     for name in sorted({e["field"] for e in intent.get("edits", [])}):
-        f = lookup(name)
+        f = fields[lookup(name).id]
         finals = {f.decode(u.setting(f.id)) for u in units.values()}
         if len(finals) == 1:
             settings[name] = finals.pop()

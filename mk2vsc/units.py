@@ -47,7 +47,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional
 
 from .sections import RvmsFile, Section, SECTION_DATA, SECTION_INFO, SectionTooShort, UnsupportedLayout
-from .schema import check_payload as _check_schema_payload
+from .schema import check_payload as _check_schema_payload, schema_of as _schema_of
 
 SERIAL_RE = re.compile(rb"HQ[0-9A-Z]{8,12}")
 
@@ -303,11 +303,14 @@ class UnitBlock:
 def check_layout(f: RvmsFile) -> None:
     """Raise ``SectionTooShort`` if any section that parsed is too short for the layout mk2vsc reads:
     the ``BareSettingInfo`` schema (192 records) and every ``BareSettingData`` block (the settings array);
+    ``ConflictingSchemas`` if the file carries several schemas whose records differ;
     ``UnsupportedLayout`` if a block's header is not one mk2vsc reads.
     A file with no ``BareSettingInfo`` at all is left to the callers' existing no-schema handling."""
-    for s in f.sections:
-        if s.name == SECTION_INFO:
-            _check_schema_payload(s.payload)
+    infos = [s for s in f.sections if s.name == SECTION_INFO]
+    for s in infos:
+        _check_schema_payload(s.payload)
+    if len(infos) > 1:
+        _schema_of(f)                     # ConflictingSchemas when their records differ
     unit_blocks(f)
 
 
