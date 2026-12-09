@@ -266,6 +266,30 @@ VEConfigure names a validity check is not a settings test. The writer now refuse
 test whose expected outcome is a refusal is still a write, and gets a change's approval, naming the
 register, the value, the system and the failure branch.
 
+## 2026-10-24: the program checksum
+
+The ESS assistant stops the inverters at a battery voltage that falls with the discharge current, its dynamic
+cut-off curve. On 2026-10-22 an outage on System C ended at 51.1 V at about 15 A with the BMS reporting 18 %. We
+lowered the curve from 52.00, 50.00, 49.20 and 48.00 V to 49.40, 48.00, 47.20 and 46.40 V at 0.005, 0.25, 0.75 and
+2 C, which meant editing the ESS program itself for the first time: 21 bytes of the 1152-byte record. The file was
+System C's fresh download in upload form with those bytes changed, built by a script outside this repository on
+`mk2vsc.upload_form`, and it passed `validate` and `check`.
+
+The device stored it byte for byte. The inverters restarted into VE.Bus error 6, state Off, and the loads System C
+feeds were without power for about 14 minutes, until the rollback prepared beforehand (`mk2vsc assistant reinstall`
+of the unmodified download) was uploaded; it ended in "Success" within a minute and the system was inverting again.
+
+What was wrong: the four bytes after `0e 00 8e 01 15 00` are a checksum over the program, and the edit left the old
+one in place. docs/ASSISTANTS.md called those bytes not understood. Our operator notes had ruled out a checksum on the
+evidence of the 2026-07-20 System C download, whose record body is not the program, so it could rule nothing out.
+That evening the checksum was reproduced on every record in the corpus but that one. With it recomputed, the same
+edit was stored and run on Systems B and A on 2026-10-25 and on Systems D and C on 2026-11-02, and on 2026-11-06 a
+planned outage on System A stopped at 48.94 V at 15.3 A, on the lowered curve, with 4 % left.
+
+What changed: `validate`, `check` and `assistant reinstall` fail a stale program checksum
+(`assistants.program_checksum`). The lesson: we had treated a region we could not explain as inert because the
+device had never objected to it, and a file that passes every check we have is only as safe as those checks.
+
 ## What remains open
 
 The open questions are tracked as GitHub issues, in priority order, at

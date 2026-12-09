@@ -53,11 +53,20 @@ device completed. None of that is specific to this toolkit: an assistant change 
 GUI and uploaded through VRM behaves the same way. Do it only with someone able to power-cycle the
 inverters, the battery well charged and the reinstall file ready before the removal.
 
+An edited copy of a system's own ESS program has been installed by file. An upload-form file of each system's fresh
+download, with the dynamic cut-off curve inside the program lowered and the program checksum recomputed, was stored
+and run on all four of Systems A to D (2026-10-25 and 2026-11-02), and a planned outage on System A then stopped on
+the lowered curve. The first such file, on System C on 2026-10-24, kept the old checksum: the device stored it byte
+for byte, the inverters restarted into VE.Bus error 6, and the output was dark for about 14 minutes until the
+unmodified program was reinstalled. `mk2vsc validate`, `mk2vsc check` and `mk2vsc assistant reinstall` fail a stale
+program checksum. mk2vsc does not edit assistant programs; those files were built outside this repository
+(docs/ASSISTANTS.md sections 1 and 4).
+
 Installing an assistant on a system that never had one (a graft of another system's records) is
 unproven, and the attempts produced: clean rejection before write (harmless); accepted then a 64-byte
 stub written and the payload discarded; accepted, install started, failed at the grid-code step with
 VE.Bus error 10 for about 17 minutes; accepted and stored byte-perfectly with the inverters never
-starting. A device-form removal attempt left a corrupt assistant program (VE.Bus error 6): device form
+starting. Those grafts carried correct program checksums, so the checksum does not explain them. A device-form removal attempt left a corrupt assistant program (VE.Bus error 6): device form
 is a settings write and cannot remove an assistant. docs/ASSISTANTS.md has the evidence table. The
 settings writer refuses to change block length, and the qualifier fails any file that carries the stub.
 
@@ -158,6 +167,9 @@ In the order we have found to work:
   intended values outside the file and check every upload against them.
 - We compared downloads by file position and saw dozens of spurious differences. Block order is not
   stable. Compare by serial.
+- We treated the bytes after the assistant record as inert because the device had never objected to them, edited
+  the program in front of them, and stopped System C's inverters with VE.Bus error 6. They were its checksum.
+  Bytes you cannot explain are not safe to leave stale.
 - We treated a word named "valid checker" as bookkeeping and changed one of the pair on a live system
   to see whether the device would refuse the file. It did not refuse; it reset the bus and the GX went
   dark. A test whose expected outcome is a refusal is still a write.

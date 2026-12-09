@@ -243,7 +243,8 @@ tool with it.
 * The assistant record bodies, the bytes after the schema records in BareSettingInfo and parts of the block header
   are not understood. docs/FORMAT.md keeps an explicit Observed / Inferred / Unknown list.
 * Installing an assistant on a system that never had one has not been done by file. Removal and
-  reinstall from the system's own earlier download have (docs/ASSISTANTS.md section 8).
+  reinstall from the system's own earlier download have (docs/ASSISTANTS.md section 8), and so has an edited
+  copy of a system's own ESS program, built outside this repository (docs/ASSISTANTS.md section 4).
 
 ## How to help
 

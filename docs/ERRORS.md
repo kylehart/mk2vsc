@@ -128,10 +128,16 @@ retry, watch VRM for the inverters to reappear. Confidence: observed once.
 
 ### VE.Bus error 6  "DDC program error"
 
-The assistant program on an inverter is corrupt or inconsistent. *Observed* on System C 2026-07-20 after
-we uploaded a block with its assistant records truncated. The system dropped from ESS to pass-through
-and the inverter switched off; the stored file still showed the assistant present. Recovery: re-upload
-a fresh known-good file with the assistant intact, then reboot the GX. Confidence: observed.
+The assistant program on an inverter does not pass the inverter's check. *Observed* twice, both on System C.
+On 2026-10-24 an upload-form file carrying the system's own ESS program with 21 bytes edited and its program
+checksum left unchanged was stored byte for byte; the inverters restarted into error 6, state Off, output dark,
+with the GX still listing the assistant. On 2026-07-20 a device-form upload with the assistant records truncated
+ended the same way; the download taken afterwards still carried the assistant, with a record body that is not the
+program. `mk2vsc validate` fails a file whose program checksum is stale (docs/ASSISTANTS.md 1): run it on any file
+that carries an assistant before uploading it. Recovery: on 2026-10-24, `mk2vsc assistant reinstall` of the
+unmodified download taken before the change ended in "Success" within a minute and the system was inverting ten
+seconds later; on 2026-07-20, a re-upload of a known-good file with the assistant intact and a GX reboot.
+Confidence: observed.
 
 ### VE.Bus error 10  "System time synchronisation problem"
 
@@ -300,7 +306,7 @@ VRM. Confidence: the refusal is tested on a corpus download whose second block w
 | mk2vsc-62 | n/a | wait for re-enumeration | observed once |
 | Error 1303 | unknown | wait, download, diff | observed |
 | Error 1391 | in progress | wait | observed once |
-| VE.Bus error 6 | yes, corrupt program | fresh good file + GX reboot | observed |
+| VE.Bus error 6 | yes, a program that fails its check | `mk2vsc assistant reinstall` of the unmodified download; `validate` before any upload | observed |
 | VE.Bus error 10 | half-configured or benign | reboot until enumerated, then fresh upload | observed |
 | "Resetting VE.Bus products" | in progress | do not interrupt | observed |
 | "switch as group" | n/a | set grid code first | observed + documented |

@@ -9,8 +9,10 @@ An "assistant" is a small program VEConfigure loads into a MultiPlus or Quattro.
 people want. Assistants cannot be installed with VictronConnect, so they are the main reason people
 still need a Windows machine. This document records how assistants appear in `.rvms` files and what
 this toolkit can do about them: **remove an assistant, and reinstall one from an earlier download of the
-same system** (`mk2vsc assistant`, section 8). Installing an assistant on a system that never had one is
-not proven and stays under `mk2vsc.experimental`.
+same system** (`mk2vsc assistant`, section 8). An edited copy of a system's own ESS program has also been
+installed by file, on all four of Systems A to D, once its program checksum was right (section 4); mk2vsc checks
+that checksum and does not edit programs. Installing an assistant on a system that never had one is not proven and
+stays under `mk2vsc.experimental`.
 
 Vocabulary: CONFIRMED means observed on our systems and reproducible from the fixtures. HYPOTHESIS means
 one explanation consistent with the evidence that we could not falsify. Systems are System A, System B, System C,
@@ -90,7 +92,10 @@ names the assistant, its version or both is Unknown. The program checksum covers
 What the body is: entropy about 6.2 bits per byte, 8 % zero bytes, recurring two and three byte
 sequences at regular strides, and embedded parameter values (the bytes for 48.00 V and 10 % appear
 inside it). It looks like an assembled program with its settings woven in. VE.Bus error 6 is literally
-"DDC program error", and truncating this region produced that error. We cannot read it.
+"DDC program error"; truncating this region produced that error, and so did an edited body uploaded with its old
+checksum (section 4). We cannot read it as a whole. The four voltages of ESS's dynamic cut-off curve are in the
+1152-byte body, with slope and anchor words derived from them: the edit in section 4 rewrote 21 bytes there
+(operator analysis, outside this repository).
 
 ## 3. Device form and upload form (CONFIRMED)
 
@@ -102,7 +107,9 @@ upload whose assistant area is unchanged is a settings write (no reset; every se
 Device-form files with an altered assistant area produced outcomes B, C and D below (a stub, a half
 install, or stored-and-never-started), never a working change. Upload-form files of the system's own
 content produced outcomes E and F: the install procedure ran ("Resetting VE.Bus products", inverters off
-for its duration) and did what the file said. `mk2vsc assistant` builds upload-form files; the transform
+for its duration) and did what the file said. So did upload-form files carrying the system's own ESS program with
+an edit and its program checksum recomputed (outcome H); with the old checksum left in place the device stored the
+file and the program failed at start (outcome G). `mk2vsc assistant` builds upload-form files; the transform
 lives in `mk2vsc.upload_form`.
 
 ## 4. The outcomes we observed
@@ -115,12 +122,18 @@ lives in `mk2vsc.upload_form`.
 | D. accept, store, never start | configuration stored byte-perfect and stable across cold boot, assistant advertised on both inverters, system stays Off in the connecting state with no error | yes; a fresh bare file restores operation | System A v7 and upload-form v2 (08-13), System D one-shot graft (08-13) |
 | E. accept, remove | "Resetting VE.Bus products"; assistant lists empty on both inverters afterwards; the re-download is the device's canonical bare block with every setting verbatim | yes, as intended | System D removal (09-04), an upload-form file with the assistant area emptied |
 | F. accept, reinstall | "Resetting VE.Bus products" for about five minutes; assistant lists populated on both, SOC limit enforced; the re-download equals the pre-removal download apart from bookkeeping | yes, as intended | System D reinstall (09-04), an upload-form file made from the system's own earlier ESS download |
+| G. accept, store, program error | the dialog reached "Write assistants", then Error 1303; the inverters restarted into VE.Bus error 6 (DDC program error), state Off, output dark, the assistant still listed on both; the re-download held the edited program byte for byte | yes; `mk2vsc assistant reinstall` of the unmodified download ended in "Success" within a minute, inverting | System C (10-24), an upload-form file of the system's own ESS program with 21 bytes of the 1152-byte record edited and the old program checksum |
+| H. accept, store, run | the inverters restarted within about two minutes (on System A the dialog ended in "Success" with no reset step); ESS running, the assistant listed (`18e`) on both; the re-download equals the file apart from bookkeeping | yes, as intended | Systems B and A (10-25), D and C (11-02): the same edit with the program checksum recomputed |
 
 A device-form removal attempt on System C (07-20) was accepted and left the *running*
 assistant corrupt (VE.Bus error 6) while the stored file still showed it present. Outcomes B, C and D came
 from device-form files with an altered assistant area or from transplanted records (one of them, System A
 upload-form v2, was an upload-form transplant); the two upload-form files of the system's own content
 (E, F) both did what they said.
+
+The edited program was the same in G and H; only its checksum differed. The grafts behind outcome D carried
+correct checksums (`tests/test_program_checksum.py`), so the checksum does not explain D. G and H edited a program
+the system already ran; mk2vsc does not edit assistant programs, and those files were built outside this repository.
 
 ## 5. Evidence table
 
@@ -138,6 +151,12 @@ upload-form v2, was an upload-form transplant); the two upload-form files of the
 | 2026-08-13 | System A | upload form v2, fresh timestamps | accepted | stored; did not start |
 | 2026-08-13 | System D | one-shot graft with all known header values | accepted (Error 1303 at end) | stored; did not start; telemetry dark 6 h; building on bypass |
 | 2026-09-02 | System A | installer's GUI session, healthy BMS, third module installed | accepted | ESS running on both inverters |
+| 2026-09-04 | System D | own ESS download in upload form, assistant area emptied (`mk2vsc assistant remove`) | accepted, "Resetting VE.Bus products" | ESS removed from both inverters; re-download is the canonical bare block |
+| 2026-09-04 | System D | own earlier ESS download in upload form (`mk2vsc assistant reinstall`) | accepted, "Resetting VE.Bus products" | ESS running on both inverters again |
+| 2026-10-24 | System C | upload form, own ESS program with 21 bytes of the 1152-byte record edited, old program checksum | accepted; "Write assistants"; Error 1303 | stored byte for byte; inverters restarted into VE.Bus error 6, output dark about 14 min; recovered by `mk2vsc assistant reinstall` of the unmodified download |
+| 2026-10-25 | Systems B, A | the same edit, program checksum recomputed | accepted | stored and running on both pairs; re-downloads match the file apart from bookkeeping |
+| 2026-11-02 | Systems D, C | the same | accepted | stored and running, verified by re-download |
+| 2026-11-06 | System A | no upload: a planned grid outage | n/a | battery cut-off at 48.94 V at 15.3 A, 0.20 V under the lowered curve |
 
 ## 6. The grid code and the dealer password (stated carefully)
 
@@ -217,6 +236,8 @@ removal. Recovery order if a step goes wrong: upload the reinstall file; GX rebo
 
 What this toolkit still does not do:
 
+- Edit an assistant program. The cut-off edits in section 4 were built outside this repository; mk2vsc checks the
+  program checksum of every file it validates, qualifies or reinstalls from (section 1).
 - Install an assistant on a system that never had one. The records are a fixed template (section 2), but a
   GUI install also normalises a set of settings and writes the grid code; no by-file install of that kind
   has run. The graft stays under `mk2vsc.experimental`, gated, with docs/ESS_INJECTION.md as the record.
