@@ -17,9 +17,9 @@ including the parts that still need Windows.
 | `.rvms` | multiple inverters (parallel, split-phase, three-phase) | VE.Bus System Configurator |
 
 Both are produced and consumed by Remote VEConfigure on VRM, and both are the same container: one
-`BareSettingData` section per inverter behind the same header and schema (docs/FORMAT.md). Every file in our
-corpus is `.rvms` (two-inverter split-phase systems); `.rvsc` files and three-phase `.rvms` files from other
-systems parse with the same code (docs/QA.md). Victron's Remote VEConfigure manual calls both `.rvsc`. Venus OS
+`BareSettingData` section per inverter behind the same header and schema (docs/FORMAT.md). Our own Systems A
+to D are two-inverter split-phase `.rvms`; the corpus also holds a contributed single-unit `.rvsc` and
+three-phase `.rvms` files, read by the same code (docs/FIXTURES.md, docs/QA.md). Victron's Remote VEConfigure manual calls both `.rvsc`. Venus OS
 3.60+ writes the same file to `/data/conf/` on the GX as its VE.Bus backup (docs/QA.md, offline checks).
 
 ## Download
@@ -81,13 +81,15 @@ wrong.
 Be clear about this before choosing the toolkit for a job:
 
 - Installing an assistant on a system that never had one, or reconfiguring an assistant's own settings.
-  Removing an assistant and reinstalling it from an earlier download of the same system work by file
-  (`mk2vsc assistant`, docs/ASSISTANTS.md section 8); both reset the VE.Bus.
+  Removing an assistant and reinstalling it from an earlier download of the same system work by file on a
+  split-phase pair (`mk2vsc assistant`, docs/ASSISTANTS.md section 8); both reset the VE.Bus.
 - Setting or changing the grid code. This requires the dealer password, entered in VEConfigure. The
-  toolkit reads the grid-code flag (setting 81) and does not write it.
+  toolkit reads the grid code (setting 81, the standard's number) and never writes it; on a block with a named
+  code it also refuses settings 5, 44 to 47 and 62 (docs/SAFETY.md).
 - Anything that is not one of the 192 u16 values in the settings array, or is in the array but is
-  not yet identified (docs/FIELDS.md). You can edit an unidentified value with an explicit override,
-  but you are then the first person to try that offset on hardware.
+  not yet identified (docs/FIELDS.md). `--allow-unverified` lets `mk2vsc edit` write an unidentified value,
+  and you are then the first person to try that offset on hardware; it does not unlock the grid-code
+  settings (81, 128 to 191) or the flag registers.
 
 Everything else that we have needed day to day (charge voltages, Virtual Switch thresholds,
 input current limit, DC low cutoff) is in the array and is a file edit.
