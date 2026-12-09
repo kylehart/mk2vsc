@@ -32,8 +32,9 @@ index (that project numbers settings from 1, so its "idx 7" is setting ID 6 here
 placement tied by name only. Two boxes that table left unplaced, UPS function and Dynamic current limiter,
 are placed here from Victron's MK2 document and xcellsior's toggle-and-diff (setting 0 bit 3, inverted,
 and setting 1 bit 12). The nine settings of the Ignore AC input tab (52 to 59 and 70) are placed from our
-own screenshot of that tab (see the vs2 section below); talas9's unit was not in that mode. Seven GUI
-fields are computed by the GUI from other settings and six have no known setting; `mk2vsc fields --by-tab`
+own screenshot of that tab (see the vs2 section below); talas9's unit was not in that mode. Ten GUI
+fields are computed by the GUI from other settings and two have no known setting (`mk2vsc/ui.py` `DERIVED`,
+`UNPLACED`); `mk2vsc fields --by-tab`
 lists all of them in VEConfigure's own layout. The unit in that column is what the GUI displays; the
 stored quantity is in the Type and Unit columns. The placement data lives in `mk2vsc/ui.py`.
 
@@ -53,11 +54,11 @@ across all 178 blocks of the well-formed files of Systems A to D gave values tha
 | 5 | 120 on every device-form block | inverter output voltage, volts | these are 120 V units; upload-form blocks read 120 at +10 |
 | 6 | 500 | AC input 1 current limit, /10 A | 50.0 A matches the installation |
 | 4 | 35 | charge current, A | one deliberate installer limit on all eight inverters |
-| 11, 12 | 4850, 200 | DC low shutdown 48.50 V, restart offset 2.00 V | a sane LFP floor and a 2 V restart band, fleet-wide |
+| 11, 12 | 4850 or 4800, 200 | DC low shutdown 48.50 or 48.00 V, restart offset 2.00 V | a sane LFP floor and a 2 V restart band on every configured block; some System A and C blocks read 3720 and 640, 37.20 V being the schema default |
 | 64, 65 | 200/300 with 190/196; 0 with 170 | battery capacity Ah; SoC at bulk end × 0.5 % | 2 and 3 battery modules of 100 Ah; the reference says "190 = 95 % for LiFePO4"; 170 (85 %) is the schema default, on the 19 blocks with no capacity set |
-| 73 | 6300 | a voltage threshold | 63.00 V is the DC over-voltage protection level in our alarm history |
+| 73 | 6300 | inverter current limit during PowerAssist, /100 A | 63.00 A on every block |
 | 81 | 0 or 1 | the grid code: 0 none, 1 Other | 0 on every bare download, 1 on every GUI-authored ESS block |
-| 88 | 5200 | solar & wind priority voltage | its high byte, 0x14 = 20, sits at +0x10a; see the Virtual Switch section |
+| 88 | 5200 | solar & wind priority voltage | its high byte, 0x14 = 20, sits at +0x10a and is not a field of its own |
 
 No single line is proof; the pattern is. `tests/test_claims.py` re-checks each row on every block of Systems A to D.
 
@@ -68,11 +69,12 @@ No single line is proof; the pattern is. `tests/test_claims.py` re-checks each r
 | CONFIRMED | we wrote it, uploaded it, read it back on hardware, or matched it to a VEConfigure screen | edit with `mk2vsc edit` |
 | HIGH | reference ID and scale give a physically sensible value on every corpus block, tied to a known property of the installation | edit with `mk2vsc edit` (you are still the first to write it) |
 | MEDIUM | reference ID exists; scale or meaning not checked against our systems | read; edit only with `--allow-unverified` |
-| LOW | plausible meaning from context only | read |
-| UNKNOWN | observed values recorded, meaning unknown | read |
+| LOW | plausible meaning from context only | read; edit only with `--allow-unverified` |
+| UNKNOWN | observed values recorded, meaning unknown | read; edit only with `--allow-unverified` |
 
-Flag registers (IDs 0 and 1) are never edited by the writer regardless of level; we have not toggled a bit
-on hardware.
+`mk2vsc edit` and `set_settings` never write a flag register (0, 1, 60, 61, 77, 78, 82) as a word. The library's `set_bits`,
+which `diagnose --fix` uses, sets or clears one bit inside the register's settable mask: setting 60 bit 4
+(LithiumBattery) without an override (`writer.QUALIFIED_BITS`), any other only with `allow_unqualified=True`.
 
 ## The device's own schema
 
@@ -113,11 +115,11 @@ threshold and a drop-down:
 
 | IDs | Tab field | Storage |
 |---|---|---|
-| 70 | do not ignore AC when SoC lower than | x0.5 %, MEDIUM: not in Victron's document; 25 % on every configured block, the value the installer set fleet-wide |
-| 52, 53 | do not ignore AC when load higher than ... W for ... s | current in 0.01 A (HIGH); seconds = raw - 1 (MEDIUM) |
-| 54, 55 | do not ignore AC when Udc lower than ... V for ... s | volts x100 (CONFIRMED); seconds = raw - 1 (MEDIUM) |
-| 56, 57 | ignore AC when load lower than ... W for ... min | current in 0.01 A (HIGH); minutes = raw - 1 (MEDIUM) |
-| 58, 59 | ignore AC when Udc higher than ... V for ... min | volts x100 (CONFIRMED); minutes = raw - 1 (MEDIUM) |
+| 70 | do not ignore AC when SoC lower than | x0.5 %, HIGH: not in Victron's document; 25 % on every configured block, the value the installer set fleet-wide |
+| 52, 53 | do not ignore AC when load higher than ... W for ... s | current in 0.01 A (HIGH); seconds = raw - 1 (HIGH) |
+| 54, 55 | do not ignore AC when Udc lower than ... V for ... s | volts x100 (CONFIRMED); seconds = raw - 1 (HIGH) |
+| 56, 57 | ignore AC when load lower than ... W for ... min | current in 0.01 A (HIGH); minutes = raw - 1 (HIGH) |
+| 58, 59 | ignore AC when Udc higher than ... V for ... min | volts x100 (CONFIRMED); minutes = raw - 1 (HIGH) |
 
 The load thresholds are stored as current, not watts: the tab showed 1000 W and 750 W on a 120 V inverter,
 and the download from the same period holds 833 and 625, which are 8.33 A and 6.25 A. Every load value in
@@ -153,7 +155,7 @@ Victron numbers the flags 0 to 63 across four registers: Flags[0..15] are the bi
 
 Bits 9, 10 and 12 of setting 0 are "not promoted options"; Victron warns that changing them can damage
 the device. The schema's max for each flag register is the mask of bits the firmware supports. The
-writer does not edit flag registers.
+writer does not edit flag registers as words; `set_bits` writes single qualified bits (above).
 
 **Observed** in O1LER's VEConfigure toggle chain (mk2vsc-70), each step checked byte for byte by
 `tests/test_toggle_chain.py`: VEConfigure changes settings together. Turning the battery monitor off (step 06)
@@ -172,8 +174,9 @@ that never had a grid code; populated once a grid code is set; partly retained a
 190 is the loss-of-mains detection (0xfff5 LOM type B, 0xfff6 none). 128's low byte is the grid code and its high
 byte a count of grid-code saves, which 191 carries too; 191's low byte is the code for codes 0, 1 and 5 and 18 for
 code 17. That reading is O1LER's, from a VEConfigure chain that changes one grid-code option per file (mk2vsc-70,
-tests/test_toggle_chain.py). On Systems A to D the code is always 1, so 128 equals 191 on each grid-coded block there,
-and the counts may differ between the inverters of a pair (System C: 0 and 1); with code 17 the two words differ by one. The array ends after ID 191;
+tests/test_toggle_chain.py). On Systems A to D the code is always 1, and 128 equals 191 on each inverter of every GUI-authored ESS
+download; the counts may differ between the inverters of a pair (System C: 0 and 1), and our byte-grafted installs
+leave the two words unequal on one inverter; with code 17 the two words differ by one. The array ends after ID 191;
 the assistant area follows (docs/FORMAT.md §5).
 
 ## The table
@@ -372,8 +375,8 @@ the assistant area follows (docs/FORMAT.md §5).
 | 190 | +0x1d5 | `general_grid_settings_int` | `EPROM_GeneralGridSettingsInt` | GeneralGridSettingsInt |  | u16 |  | MEDIUM | Grid-code word B, firmware-managed (wire writes are silently dropped per xcellsior): the loss-of-mains detection chosen with the grid code. 0xffff on blocks that never had a grid code; 0xfff5 = LOM type B (every grid-coded block of Systems A to D); 0xfff6 = no LOM detection (set and cleared by the contributor's 'LOM off' / 'LOM B' saves, mk2vsc-70); 0xfff5 or 0xffff on bare blocks after a grid code was removed. | VEConfigure identifier table (talas9/rvsc-tools, from VEConfig.exe RTTI); xcellsior FINDINGS 7.4/9 (0xfff5 / 0xfff6); corpus; contributed toggle chain (mk2vsc-70). | 65535, 65525, 65526 | default 48906; 0 to 65535 |
 | 191 | +0x1d7 | `grid_settings_valid_checker_b` | `EPROM_GridSettingsValidCheckerB` | GridSettingsValidCheckerB |  | u16 |  | MEDIUM | Grid-code word C. 0xffff on blocks that never had a grid code. High byte: the same counter as 128's (see 128). Low byte: the grid code for codes 0, 1 and 5 and 18 for code 17 (Inferred: a check value, not a copy). So 128 == 191 for codes 0, 1 and 5 and 191 = 128 + 1 for 17. 0 or 0xff00 on bare blocks after a grid code was removed. Refused by set_settings with no override (GRID_CODE_LOCKED; docs/SAFETY.md, docs/HISTORY.md 2026-09-04). | VEConfigure identifier table (talas9/rvsc-tools, from VEConfig.exe RTTI); xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus; contributed toggle chain (mk2vsc-70). | 65535, 1, 257, 513, 769, 65281, 0, 65280, 18, 274, 786, 1042, 1280, 5, 261, 517 | default 48906; 0 to 65535 |
 
-IDs not listed read zero on every block (19–23, 31–36, 38–43, 61, 75–80, 89–127) or
-0xffff (129–189 when no named grid code is selected); they are omitted from the table but visible with `mk2vsc show --all`.
+IDs 19–23, 31–36, 38–43, 61, 75–80 and 89–127 read zero on every corpus block, and 129–189 read 0xffff when no
+named grid code is selected; `mk2vsc show --all` prints them.
 
 ## How to add or promote a field
 
@@ -388,8 +391,8 @@ The differential method is what produced everything above; it needs no Windows a
 3. **Anchor to a screen.** One screenshot of the VEConfigure tab showing the value turns a candidate into
    a CONFIRMED entry in seconds; it is how the Virtual Switch thresholds were pinned.
 4. **Check the scale on the corpus.** A voltage should decode to a voltage on every block, not just yours.
-   `tests/test_claims.py::test_confirmed_and_high_fields_decode_to_sensible_values` is where such a
-   check belongs.
+   `tests/test_claims.py` is where such a check belongs (see
+   `test_systems_a_to_d_settings_decode_to_their_installed_values`).
 5. **Write it down with its evidence.** Add a `Field` to `mk2vsc/fields.py` with `evidence` and `observed`
    filled in, regenerate this table, and say what you did not verify. A field promoted without evidence
    will be demoted in review.

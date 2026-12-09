@@ -63,8 +63,8 @@ the second header, both parts parse and every checksum holds). mk2vsc refuses su
 **Observed** on one download of System G, a three-unit system (mk2vsc-70): a second
 `BareSettingInfo` after the first block (`Mk2vscInfo, BareSettingInfo, BareSettingData, BareSettingInfo,
 BareSettingData, BareSettingData`), from firmware 2623570 where the first is from 2698570. The 192 records of the
-two are identical. **Unknown:** which blocks each one describes; neither firmware word in the blocks maps them
-(mk2vsc-72). mk2vsc reads a file with several schemas when their records are identical, and refuses it as
+two are identical. **Unknown:** which blocks each one describes. +0x22 names one of the two on every block (§3.4),
+but with identical records nothing shows whether a block follows the schema it names. mk2vsc reads a file with several schemas when their records are identical, and refuses it as
 `ConflictingSchemas` (docs/ERRORS.md) when they differ, so no block is decoded or range-checked against the wrong
 schema. tests/test_two_schemas.py builds both cases from a corpus download.
 
@@ -97,8 +97,8 @@ The section table of that file as our parser reports it:
 
 **Observed.** The last four bytes of every section are the 32-bit little-endian word sum of the section
 from its length prefix up to those four bytes, modulo 2**32, with a trailing partial word zero-padded on
-the high side. This validates on all 115 files we have held (92 unique) and every section in them, with
-the three deliberately broken files in `fixtures/` as negative controls. `mk2vsc.sections.sum32_le` is the
+the high side. This validates on every section of the 125 well-formed corpus files, both parts of the System J
+download and the 12 `.vsc` files, with the three deliberately broken files in `fixtures/` as negative controls. `mk2vsc.sections.sum32_le` is the
 whole implementation.
 
 Checking aid: read from its length prefix, the first word of a `BareSettingData` section is `0f 00 42 61`
@@ -312,7 +312,7 @@ shows dozens of differences; compared by serial there are exactly six bookkeepin
 ### 3.2 The timestamp
 
 **Observed.** The u32 at +0x4f decodes to a plausible UTC time on every device-form block (2026-06 to
-2026-09 in our corpus) and the two blocks of one download differ by a few seconds. Two same-hour re-saves
+2026-11 in our corpus) and the two blocks of one download differ by a few seconds. Two same-hour re-saves
 of an unchanged system differ only here (and in the checksum), and three downloads of unchanged content
 minutes apart carry three increasing values (`system_b_2026-09-04_download_ess_deviceform_1/2/3`,
 tests/test_timestamp_not_a_gate.py): the stamp is the time the file was generated. **Observed.** The
@@ -325,7 +325,7 @@ fresh download anyway: it carries the device's current settings and grid-code wo
 ### 3.3 The firmware word's high byte
 
 **Observed** on one GUI-saved three-unit file outside the corpus (1 of 10 files run through
-`tools/validate_dir.py`; 0 of 92 corpus files): the u32 at +0x1b reads `eb 17 28 c7`, and the schema header's
+`tools/validate_dir.py`; none of the 125 readable corpus files): the u32 at +0x1b reads `eb 17 28 c7`, and the schema header's
 firmware word (`BareSettingInfo` payload offset 4) carries the same `c7` high byte, on all three blocks. The
 copy of the firmware number at +0x22 in the same blocks reads `eb 17 28 00`, and byte +0x2b, `00` on every
 other file, reads `c7`. The low 24 bits are 2627563, a seven-digit number in the same family as the 2627560
@@ -335,7 +335,8 @@ of another file from the same product class.
 number is below 2^24 (9,999,999 < 16,777,216), so no firmware number ever needs them. `UnitBlock.firmware_version`
 and `schema.firmware_of_schema` return the low 24 bits; `firmware_word` and `firmware_word_high_byte` expose the
 rest, and `census` / `show` append `(word high byte 0xc7)` when it is set. The writer does not touch the word.
-On the corpus nothing changes (the high byte is 0 everywhere; tests/test_claims.py). **Unknown.** What the byte
+On the corpus nothing changes (the high byte is 0 on every corpus block; tests/test_claims.py asserts it on
+Systems A to D). **Unknown.** What the byte
 means; whether it is the "firmware subversion number" that the GX-side `mk2vsc -L` prints (venus-platform
 parses that line); whether a device accepts the file as saved. The same file also has setting 85 at 0xffff,
 above its schema maximum of 65534, which is why `census` reports ALIGNMENT SUSPECT on it: that is a value
@@ -378,9 +379,11 @@ device : ... serial ... | 00×10                                   | ts(4) | 00�
 upload : ... serial ... | 01 00 08 00 4a 39 81 80 4e 93 d7 0c ts'(4) | 00×4 | ts(4) | 00×4 | 80 01 | settings
 ```
 
-The 12 leading blob bytes are identical in every GUI export we hold (two exports a week apart from the
-same tool, plus files we transformed to match). The trailing u32 `ts'` is another Unix timestamp; in the
-two GUI exports it is a few seconds before the per-block save stamps, so we read it as the export time.
+The 12 leading blob bytes are identical on every upload-form block in the corpus, the 32 GUI exports of Systems C,
+E and F included (tests/test_claims.py). The trailing u32 `ts'` is another Unix timestamp; in the System C export
+of 2026-07-21 and both System F exports it is later than the block stamps (by minutes and by nearly two hours), so
+we read it as the export time. In System C's 2026-07-13 export it differs between blocks and does not read as a
+time near the save; **Unknown** why.
 
 **Observed.** The GUI also writes assistant records in a compact form (the 1152-byte device record is a
 1102-byte record in the export; 704 becomes 670) and a shorter trailer; the device stores the padded form.
@@ -527,7 +530,7 @@ A `.vms` saved before the units were linked (`split_unconfigured`) lists both un
 * block order not stable; content identical by serial
 * the `.vsc` and `.vms` layouts of §6, on the 18 files of Systems K and L
 
-**Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 2 three-phase; four firmware
+**Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 3 three-phase, two of three units and one of six; four firmware
 families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/QA.md)
 
 * the same container, checksum, 192-record schema and block layout on every file; every checksum validates and
@@ -547,7 +550,7 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 **Unknown**
 
 * the bytes after the schema records in `BareSettingInfo` (2070 in a 4001-byte payload)
-* header bytes +0x1f..+0x34
+* header bytes +0x1f..+0x34 other than those §3.1 marks Observed (+0x22, +0x26, +0x2f to +0x34)
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
 * settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means; what 191's low byte checks (18 for code 17)

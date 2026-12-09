@@ -281,7 +281,7 @@ def set_bits(data: bytes, changes: Iterable[Tuple[Optional[str], object, int, bo
     Read-modify-write on the whole word; only the target bit changes.  The bit must be inside the
     register's settable mask (the schema's ``max`` for a flag register) and, unless ``allow_unqualified``,
     listed in ``QUALIFIED_BITS``.  The whole-word range check is deliberately skipped: observed flags0 words
-    (0x81f4 on every device block, bit 15 set) exceed the 0x6ffc mask, so it would refuse every file.
+    have bit 15 set (0x81f4, 0x89b4, 0x817c and others), outside the 0x6ffc mask, so it would refuse every file.
     Same guards and byte-diff proof as ``set_settings`` otherwise.
     """
     f, by_serial, schema, _nominal = _prepare(data)

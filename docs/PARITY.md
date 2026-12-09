@@ -66,8 +66,8 @@ refused: every setting is compared across all units and a difference lists every
 
 | | status |
 |---|---|
-| Two-inverter pairs (parallel / split-phase) | **Observed** on real hardware: the whole fixture corpus, and controlled one-sided writes |
-| Three or more units | **Not established.** No three-phase system has been read, written or verified with this tool. Every fixture holds exactly two blocks. The tests cover N > 2 only with a synthetic file built by duplicating a real block under a placeholder serial |
+| Two-inverter pairs (parallel / split-phase) | **Observed** on real hardware: the pairs of Systems A to D, and controlled one-sided writes |
+| Three or more units | **Read, not established.** The three-phase downloads of Systems G (three units) and H (six) are compared in the corpus tests; no file for three or more units has been written or uploaded with this tool. G agrees apart from its grid-code words; H fails on setting 6, the AC input limit (47.2 A on its phase masters, 10.0 A on the other units), and whether that is deliberate on such a system is not known |
 | The exception list for N > 2 | **Assumed** unchanged: it is a property of the setting, not of the unit count. That is an assumption, not an observation |
 
 Treat N > 2 as **unsupported**. The code path exists so that a three-phase file fails loudly on a real
@@ -81,7 +81,7 @@ and worth doubting.
 - Parity is computed over the raw 16-bit words, so a register we have **not** named is still
   compared. Not having a label is not a reason to stay silent about a disagreement.
 - "Expected" means *documented as per-unit*. It does not mean the value is correct.
-- **Virtual Switch bits also live in flag words 1, 60 and 62**, alongside unrelated bits. Those words
+- **Virtual Switch bits also live in flag words 1 and 60**, alongside unrelated bits. Those words
   are not on the exception list, so a legitimately per-unit VS configuration that differs only there
   is reported as a `warning`. The list is by whole register on purpose: excusing a flag word would
   also excuse its non-VS bits.
