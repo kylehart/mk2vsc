@@ -29,11 +29,12 @@ esac
 
 serial='HQ[12][0-9]{3}[A-Z0-9]{5}'   # a real-format inverter serial; the fixtures carry pseudonymised ones
 portal='c0619ab'                     # the start of a Victron GX device's VRM portal ID
-generic="$serial|$portal|idSite|VRM_TOKEN|VRM_PASSWORD|password="
-generic="$generic|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"   # an email address
-generic="$generic|[0-9a-f]{64}"                                                     # a VRM access token
-generic="$generic|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}"
-generic="$generic|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+shapes="$serial|$portal|idSite|VRM_TOKEN|VRM_PASSWORD|password="
+shapes="$shapes|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"     # an email address
+shapes="$shapes|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}"
+shapes="$shapes|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+hex64='[0-9a-f]{64}'   # a VRM access token; fixtures/manifest.json holds SHA-256 hashes of the same shape
+generic="$shapes|$hex64"
 
 list=tools/leakscan.local
 if [ ! -f "$list" ]; then
@@ -103,12 +104,16 @@ skip=(--exclude-dir=.git --exclude-dir=.venv --exclude-dir=.pytest_cache --exclu
 binaries=(fixtures/*/*.rvms fixtures/*/*.rvsc fixtures/*/*.vsc fixtures/*/*.vms)
 
 # The script spells out the generic patterns, so it is left out of the generic text scan only.
+# Text files under fixtures/ (the manifest) get every check but the 64-hex one, and no allowed phrases.
 hits=$(grep -rIn -i -E "$generic" "${skip[@]}" --exclude=leakscan.sh . || true)
+hits="$hits
+$(grep -rIn -i -E "$shapes" fixtures || true)"
 bin=$(grep -l -a -E "$portal|$serial" "${binaries[@]}" 2>/dev/null || true)
 names=""
 if [ -n "$private" ]; then
   hits="$hits
-$(grep -rIn -i -E "$private" "${skip[@]}" . | allow_filter)"
+$(grep -rIn -i -E "$private" "${skip[@]}" . | allow_filter)
+$(grep -rIn -i -E "$private" fixtures || true)"
   bin="$bin
 $(grep -l -a -i -E "$private" "${binaries[@]}" 2>/dev/null || true)"
   names=$(find fixtures | grep -i -E "$private" || true)
