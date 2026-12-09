@@ -170,7 +170,9 @@ The same System A file, first unit block:
 | +0x13 | u32 | value 3 in every block | Observed; meaning Unknown |
 | +0x17 | u32 | per-unit constant; bytes +0x18..0x19 track the serial's date code (2022-built units → `19`, 2024-built units → `1b`) | Observed; Inferred: hardware revision / production batch, not firmware |
 | +0x1b | u32 | firmware word: low 24 bits = the seven-digit firmware number (2729560 = "v560" on the corpus); the high byte is 0 on every corpus block (§3.3) | Observed |
-| +0x1f | 16 | header bytes, e.g. `ff 01 01 58 a6 29 00 06 00 08 19 00 00 fa 1b 02` (contains the firmware word again at +0x22) | Unknown |
+| +0x1f | 3 | `ff 01 01` on every block of Systems A to H, `ff 00 01` on System I | Observed; meaning Unknown |
+| +0x22 | u32 | second firmware word (`firmware_version_2`): its low 24 bits are the firmware of one of the file's `BareSettingInfo` sections on every block; equal to +0x1b on most blocks (below) | Observed |
+| +0x26 | 9 | header bytes, e.g. `06 00 08 19 00 00 fa 1b 02` | Unknown |
 | +0x2f | u8 | units on the block's phase, on the phase master (`units_per_phase`); `ff` on the other units of the phase | Observed |
 | +0x30 | u8 | the same byte as +0x2f | Observed; meaning Unknown |
 | +0x31 | u8 | unit mask: one bit per unit in the system, `(1 << units) − 1`: `01`, `03`, `07`, `3f` (`unit_mask`) | Observed |
@@ -327,8 +329,26 @@ outside its range at the expected offset, not a shifted array, and is independen
 
 **Observed** on 4 of the 10 outside files (single units on old-microcontroller firmware, 19xx/20xx numbers):
 the block's firmware number and the schema header's firmware number differ (block 20xx552, schema 27xx552;
-block 19xx508, schema 26xx508). **Inferred.** The schema header names the new-microcontroller equivalent of
-the unit's firmware. `census` prints both.
+block 19xx508, schema 26xx508).
+
+### 3.4 The second firmware word
+
+**Observed** on every block of Systems A to I and of both parts of System J (`tests/test_claims.py`): the low 24
+bits of the u32 at +0x22 are the firmware number of one of the file's `BareSettingInfo` sections. The word at
++0x1b is not, on three files:
+
+| file | +0x1b | +0x22 | `BareSettingInfo` |
+|---|---|---|---|
+| System I, format 1.30 Quattro pair, both blocks | 2053459 | 2753459 | 2753459 |
+| System J, first part (before the firmware update) | 1971508 | 2671508 | 2671508 |
+| System G, three-phase: first and third block / second block | 2623570 / 2623570 | 2698570 / 2623570 | 2698570, then 2623570 |
+
+On every other block the two words are equal. **Inferred** (O1LER, mk2vsc-70): +0x22 is the firmware the unit runs
+and +0x1b can carry an older type code (2053 and 2753 being the old- and new-processor numbers of one Quattro
+model), which fits the outside files above. **Unknown.** Whether, on a file with two schemas whose records
+differed, each block follows the schema its +0x22 names: on System G the two schemas' records are identical, and
+mk2vsc refuses a file whose schemas differ (`ConflictingSchemas`). `UnitBlock.firmware_version` stays the +0x1b
+number; `census` and `show` add `(+0x22: …)` where the second word differs.
 
 ## 4. Device form and upload form
 

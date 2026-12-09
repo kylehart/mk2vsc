@@ -5,9 +5,13 @@ the *table* is what needs revising.
 """
 import collections
 import datetime as dt
+import os
+import struct
+
+from tests.conftest import FIXTURES
 
 from mk2vsc.schema import schema_of
-from mk2vsc.sections import RvmsFile
+from mk2vsc.sections import MAGIC, RvmsFile
 from mk2vsc.units import unit_blocks, N_SETTINGS
 from mk2vsc.fields import BY_ID, FIELDS, CONFIRMED, HIGH, UNKNOWN
 
@@ -302,3 +306,33 @@ def test_units_per_phase_and_unit_mask(good_files, manifest):
             assert u.raw[0x32 + at: 0x35 + at] == bytes(3), (name, u.serial)
             seen.add((len(blocks), u.units_per_phase, u.unit_mask))
     assert seen == {(1, 1, 0x01), (2, 1, 0x03), (3, 1, 0x07), (6, 2, 0x3F), (6, None, 0x3F)}, seen
+
+
+def _schema_firmwares(f):
+    return {struct.unpack_from("<I", s.payload, 4)[0] & 0xFFFFFF for s in f.sections if s.name == b"BareSettingInfo"}
+
+
+def test_the_second_firmware_word_names_a_schema_of_the_file(good_files, manifest):
+    """docs/FORMAT.md 3.4: on every block, +0x22 is the firmware of one of the file's BareSettingInfo sections. The
+    +0x1b word differs from it on System I, the first part of System J and two of System G's three blocks; the
+    parts of System J are read cut at their headers (tests/test_sections.py)."""
+    system = _system_of(manifest)
+    files = [(name, RvmsFile.parse(data)) for name, data in good_files.items()]
+    j = os.path.join(FIXTURES, "system_j", "system_j_2026-02-06_download_ess_deviceform_1.rvms")
+    data = open(j, "rb").read()
+    starts = [i for i in range(len(data)) if data.startswith(MAGIC, i)]
+    starts = [s - 2 for s in starts] + [len(data)]
+    files += [(f"J part {n}", RvmsFile.parse(data[a:b])) for n, (a, b) in enumerate(zip(starts, starts[1:]))]
+    differ = collections.defaultdict(set)
+    for name, f in files:
+        schemas = _schema_firmwares(f)
+        for u in unit_blocks(f):
+            assert u.firmware_version_2 in schemas, (name, u.serial, u.firmware_version_2, schemas)
+            key = name if name.startswith("J") else system[name]
+            if u.firmware_version != u.firmware_version_2 and key != "extra":   # private fixtures: the claim above only
+                differ[key].add((u.unit_index, u.firmware_version, u.firmware_version_2))
+    assert dict(differ) == {
+        "I": {(0, 2053459, 2753459), (1, 2053459, 2753459)},
+        "J part 0": {(0, 1971508, 2671508)},
+        "G": {(0, 2623570, 2698570), (2, 2623570, 2698570)},
+    }, dict(differ)

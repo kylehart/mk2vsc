@@ -55,6 +55,7 @@ OFF_NEXT_PTR = 0x0F
 OFF_HEADER_CONST = 0x13
 OFF_UNIT_CONST = 0x17
 OFF_FIRMWARE = 0x1B
+OFF_FIRMWARE_2 = 0x22   # the second firmware word; names the file's schema on every block read
 OFF_UNITS_PER_PHASE = 0x2F   # units on the block's phase, on the phase master; 0xff on the others
 OFF_UNITS_PER_PHASE_2 = 0x30  # the same byte again on every block read
 OFF_UNIT_MASK = 0x31     # one bit per unit in the system
@@ -120,6 +121,13 @@ def high_byte_note(high: int) -> str:
     """The text `census` and `show` append to a firmware number when the stored word carries a non-zero high
     byte (docs/FORMAT.md 3.3).  Empty when it is zero, so corpus output is unchanged."""
     return f" (word high byte 0x{high:02x})" if high else ""
+
+
+def firmware_note(u: "UnitBlock") -> str:
+    """What `census` and `show` append to the firmware number at +0x1b: the word's high byte when set, and the
+    second firmware word at +0x22 when it differs (docs/FORMAT.md 3.1, 3.3).  Empty on Systems A to D."""
+    second = f" (+0x22: {u.firmware_version_2})" if u.firmware_version_2 != u.firmware_version else ""
+    return high_byte_note(u.firmware_word_high_byte) + second
 
 # Byte offsets (device form) that change on a re-save with NO setting change.  Never treat as settings.
 VOLATILE_DEVICE = {OFF_NEXT_PTR, OFF_NEXT_PTR + 1, OFF_SAVE_TS_DEVICE, OFF_SAVE_TS_DEVICE + 1,
@@ -225,6 +233,13 @@ class UnitBlock:
     def firmware_version(self) -> int:
         """The seven-digit VE.Bus firmware number: the low 24 bits of the firmware word (``FIRMWARE_MASK``)."""
         return self.firmware_word & FIRMWARE_MASK
+
+    @property
+    def firmware_version_2(self) -> int:
+        """The low 24 bits of the second firmware word at +0x22.  Equal to ``firmware_version`` on most blocks; where
+        they differ (System I, System G's first and third block, the first part of System J) it is +0x22 that names
+        the firmware of one of the file's ``BareSettingInfo`` sections, on every block read (docs/FORMAT.md 3.1)."""
+        return self.u32(OFF_FIRMWARE_2) & FIRMWARE_MASK
 
     @property
     def firmware_word_high_byte(self) -> int:
@@ -357,6 +372,7 @@ class UnitBlock:
             "phase": self.phase_label,
             "unit_index": self.unit_index,
             "firmware": self.firmware_version,
+            "firmware_2": self.firmware_version_2,
             "firmware_word_high_byte": self.firmware_word_high_byte,
             "unit_constant": f"{self.unit_constant:08x}",
             "save_time_utc": self.save_datetime.isoformat() if self.save_datetime else None,
