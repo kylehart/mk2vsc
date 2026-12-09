@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Tuple
 
 from .sections import RvmsFile, RvmsParseError
-from .units import unit_blocks, check_layout, high_byte_note
+from .units import unit_blocks, check_layout, high_byte_note, firmware_note
 from .assistants import parse_assistant_area, grid_code_words
 from .schema import schema_of, schema_payloads, firmware_of_schema, firmware_word_of_schema
 from .fields import fitted
@@ -61,7 +61,7 @@ def census_text(data: bytes, name: str) -> Tuple[str, bool]:
         when = u.save_datetime.isoformat() if u.save_datetime else "?"
         lines.append(f"  {u.serial}: block {len(u.raw)} B, flag {u.assistant_flag:02x}, phase {u.phase_summary}, "
                      f"form {'upload' if u.is_upload_form else 'device'}, "
-                     f"firmware {u.firmware_version}{high_byte_note(u.firmware_word_high_byte)}, saved {when}, "
+                     f"firmware {u.firmware_version}{firmware_note(u)}, saved {when}, "
                      f"assistant: {asst['summary']}; {gcw['summary']}{in_range}")
         cells = []
         for k in KEY_SETTINGS:

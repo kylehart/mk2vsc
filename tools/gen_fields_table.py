@@ -23,7 +23,7 @@ def schema_cell(f):
     r = SCHEMA[f.id]
     if r.unused:
         return "unused"
-    fmt = lambda raw: (f"{f.decode(raw):g}" if f.scale != 1.0 or f.raw_offset or f.period else str(raw))
+    fmt = lambda raw: (f"{f.decode(raw):g}" if f.scale != 1.0 or f.multiplier != 1 or f.raw_offset or f.period else str(raw))
     return f"default {fmt(r.default)}; {fmt(r.min)} to {fmt(r.max)}"
 
 
@@ -35,7 +35,8 @@ def main():
     print("| ID | Offset | Name | VEConfigure identifier | VEConfigure label | In VEConfigure (tab › group › field) | Type / scale | Unit | Confidence | Presumed usage | Evidence | Observed values | Device schema (default; min to max) |")
     print("|---:|:------:|------|------------------------|-------------------|--------------------------------------|--------------|------|:----------:|----------------|----------|-----------------|-------------------------------------|")
     for f in FIELDS:
-        typ = "u16 bitmask" if f.bits else ("u16 / %g" % f.scale if f.scale != 1 else "u16")
+        typ = ("u16 bitmask" if f.bits else "u16 x %d" % f.multiplier if f.multiplier != 1
+               else "u16 / %g" % f.scale if f.scale != 1 else "u16")
         desc = f.description
         if f.bits:
             desc += " Bits: " + "; ".join(f"bit {b} = {m}" for b, m in sorted(f.bits.items())) + "."

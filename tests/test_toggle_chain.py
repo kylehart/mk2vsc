@@ -158,3 +158,11 @@ def test_every_bit_the_chain_toggles_has_a_confirmed_placement():
                        (1, 13), (1, 14), (1, 15), (60, 4), (60, 6), (60, 7), (60, 8), (60, 9), (82, 0)}
     for key in toggled - {(0, 7)}:                    # bit 7 is the inverse of bit 3, placed with it (UPS function)
         assert UI_BITS[key].certainty == "confirmed", key
+
+
+def test_a_reset_to_defaults_leaves_setting_74_at_200_and_returns_65_to_its_default(good_files, contributed):
+    """mk2vsc/fields.py settings 65 and 74 (O1LER, mk2vsc-70): step 30 resets the L1 unit to defaults."""
+    before = settings(good_files, contributed, "veconfigure-toggles/25_gridcode_en50549_lom_off.rvms")
+    after = settings(good_files, contributed, "veconfigure-toggles/30_l1_reset_to_defaults.rvms")
+    assert (before[65], before[74], before[81]) == (190, 200, 17)
+    assert (after[65], after[74], after[81]) == (170, 200, 0)

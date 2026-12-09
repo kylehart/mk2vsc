@@ -18,9 +18,9 @@ VEConfigure chain contributed in mk2vsc-70 (one option changed per exported file
 Kinds: ``number`` (a scaled u16), ``bool`` (one flag bit; ``inverted`` means the box is ticked when the bit
 is clear), ``enum`` (option text in ``ENUMS``).  ``UI.unit`` is what the GUI DISPLAYS, not the stored
 quantity: the Virtual Switch load fields show watts where the file holds 0.01 A (W = A x output voltage),
-the repeated-absorption interval shows days where the file holds minutes, and the temperature-compensation
-slope shows mV/degC where the file holds a /12800 fraction.  ``Field.unit`` and ``Field.description`` are
-the stored quantity.
+the absorption times (settings 7 to 9) show hours or days where ``Field`` decodes minutes, and the
+temperature-compensation slope shows mV/degC where the file holds a /12800 fraction.  ``Field.unit`` and
+``Field.description`` are the stored quantity.
 
 AC input numbering: VEConfigure's identifiers count AC inputs from 0 (``RemoteOverrulesAC0``, ``AC1``);
 Victron's MK2 document and this project's field names count from 1 (``IMainsLimit`` = AC1 = setting 6,
@@ -86,8 +86,10 @@ UI_BY_EPROM: Dict[str, UI] = {
     "EPROM_UInvSetpoint": _n("inverter", "General", "Inverter output voltage", "V"),
     "EPROM_UBat2Low": _n("inverter", "General", "DC input low shut-down", "V"),
     "EPROM_AssistBoostFactor": _n("inverter", "PowerAssist", "Assist current boost factor"),
-    "EPROM_SOCStopInvert": _n("inverter", "shut-down on SOC", "SOC low shut-down", "%", "probable"),
-    "EPROM_SOCStartInvert": _n("inverter", "shut-down on SOC", "SOC low restart", "%", "probable"),
+    "EPROM_SOCStopInvert": _n("inverter", "shut-down on SOC", "SOC low shut-down", "%",
+                              note="contributed toggle chain, step 03 (mk2vsc-70)"),
+    "EPROM_SOCStartInvert": _n("inverter", "shut-down on SOC", "SOC low restart", "%",
+                               note="contributed toggle chain, step 03 (mk2vsc-70)"),
     "EPROM_IInv2AES": _n("inverter", "enable AES", "Start AES when load lower than", "W", "probable"),
     "EPROM_ChargeCharacteristic": _e("charger", "Charge curve", "Charge curve"),
     "EPROM_UBatAbs": _n("charger", "Charge curve", "Absorption voltage", "V"),

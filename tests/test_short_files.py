@@ -178,11 +178,12 @@ def test_constants_are_the_literal_boundaries():
 
 
 def _block_payload(n: int, upload_form: bool = False) -> bytes:
-    """A block payload of ``n`` bytes with a header that passes ``UnitBlock``'s layout check (header word, serial,
-    form marker, settings length word) and zeros elsewhere; ``upload_form`` puts the GUI blob at +0x45.  Raw
+    """A block payload of ``n`` bytes with a header that passes ``UnitBlock``'s layout check (header word, header
+    length, serial, form marker, settings length word) and zeros elsewhere; ``upload_form`` puts the GUI blob at +0x45.  Raw
     offsets count from the name start, the name and pointer being the 19 bytes before the payload."""
     raw = bytearray(PREFIX_LEN + n)
     struct.pack_into("<I", raw, 0x13, HEADER_WORD)
+    struct.pack_into("<H", raw, 0x26, 6)                  # the corpus header's length (docs/FORMAT.md 3.1)
     struct.pack_into("<H", raw, OFF_SERIAL_LEN, SERIAL_LEN)
     raw[OFF_SERIAL: OFF_SERIAL + SERIAL_LEN] = b"HQ0000A0001"
     if upload_form:

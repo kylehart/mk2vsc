@@ -119,6 +119,19 @@ def test_refuses_fractional_value_for_integer_field(good_files):
         set_settings(good_files[BARE], [(None, "charge_current_A", 35.7)])
 
 
+def test_absorption_times_are_edited_in_minutes_on_their_steps(good_files):
+    """docs/FIELDS.md 7 to 9: an edit takes minutes and stores raw = minutes / 15, / 360 or / 60; a value off the step
+    is refused rather than rounded."""
+    out, _ = set_settings(good_files[BARE], [(None, "repeated_absorption_time_min", 30),
+                                             (None, "repeated_absorption_interval_min", 1440),
+                                             (None, "max_absorption_time_min", 120)])
+    assert {tuple(u.setting(k) for k in (7, 8, 9)) for u in units_by_serial(RvmsFile.parse(out)).values()} == {(2, 4, 2)}
+    for name, minutes in (("repeated_absorption_time_min", 20), ("repeated_absorption_interval_min", 1000),
+                          ("max_absorption_time_min", 2)):
+        with pytest.raises(WriteRefused, match="is stored in steps of"):
+            set_settings(good_files[BARE], [(None, name, minutes)])
+
+
 # ---------------------------------------------------------------- plausibility bounds scale with nominal voltage
 VOLT_IDS = (2, 3, 11, 12, 17, 18, 54, 58, 68, 88)   # every /100 V setting the writer or rules read
 

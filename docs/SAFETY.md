@@ -100,6 +100,13 @@ off VRM; three other systems on the same network path were unaffected. Whether t
 file at commit, and whether the word caused the outage, are Unknown until that system's next download
 is read (docs/HISTORY.md, 2026-09-04 evening). The lock does not wait for the answers.
 
+While a named grid code is selected (setting 81 above 1), VEConfigure also locks the settings its Grid tab governs:
+inverter output voltage (5), system frequency (62), and the AC input low and high disconnect and connect levels (44
+to 47), as O1LER reports from VEConfigure (mk2vsc-70; not seen by us). `set_settings` refuses those six on a block
+with such a grid code (`fields.GRID_TAB_LOCKED`), with no override; with no grid code or "Other" (0 or 1, every
+block of Systems A to D) they stay editable. The transfer-switch options VEConfigure locks with them are flag bits,
+which the writer does not edit.
+
 A grid code reaches a device through VEConfigure with the password, or by file only as a complete
 device-authored block: a fresh download of the same system, or `mk2vsc assistant remove/reinstall`,
 which write 81/128/190/191 as a set exactly as the device or the GUI last wrote them. That path has

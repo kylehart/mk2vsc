@@ -18,6 +18,7 @@ import pytest
 from mk2vsc import vsc
 from mk2vsc.census import census_text
 from mk2vsc.cli import main
+from mk2vsc.fields import fitted
 from mk2vsc.schema import parse_schema
 from mk2vsc.sections import RvmsFile, RvmsParseError, UnsupportedLayout
 from mk2vsc.units import PHASE_LABELS
@@ -158,6 +159,24 @@ def test_datafile_values_are_the_decoded_settings_times_a_factor_fixed_per_setti
     assert differ == {2, 3, 4, 5, 6, 9, 10, 15, 16, 28, 50, 51, 52, 56, 65, 72, 73, 87, 128} | set(range(130, 150))
 
 
+def test_settings_7_to_9_decode_to_the_minutes_veconfigure_stores(files, capsys):
+    """docs/FIELDS.md 7 to 9: mk2vsc decodes the absorption times to minutes, raw x 15, x 360 and x 60, and in every
+    file VEConfigure wrote its DatafileSection holds those minutes (factor 1 above).  The decode is the one ``show``
+    prints, with the file's own schema; setting 9 is 1 h on System K and 8 h on the demo units."""
+    seen = set()
+    for n in WRITTEN_BY_VECONFIGURE:
+        v = files[n]
+        fields, stored = fitted(v.schema), dict(v.datafile)
+        for k in (7, 8, 9):
+            assert fields[k].decode(v.setting(k)) == stored[k], (n, k)
+            seen.add((k, v.setting(k), stored[k]))
+    assert seen == {(7, 4, 60), (8, 28, 10080), (9, 1, 60), (9, 8, 480)}
+    assert main(["show", os.path.join(FIXTURES, K_SAVED)]) == 0
+    rows = {line.split()[0]: " ".join(line.split()[-2:]) for line in capsys.readouterr().out.splitlines() if line.strip()}
+    assert [rows[n] for n in ("repeated_absorption_time_min", "repeated_absorption_interval_min",
+                              "max_absorption_time_min")] == ["60 min", "10080 min", "60 min"]
+
+
 def _differing_offsets(a: bytes, b: bytes):
     assert len(a) == len(b)
     return [i for i in range(len(a)) if a[i] != b[i]]
@@ -282,3 +301,25 @@ def test_show_validate_and_census_read_a_vsc_and_a_vms(capsys):
     text, ok = census_text(_read(K_TEST_B), "b.vsc")
     assert ok and "check byte WRONG" in text
     assert main(["show", "--json", v]) == 1
+
+
+def test_the_phase_bytes_low_nibble_is_the_angle_each_file_is_named_after(files):
+    """docs/FORMAT.md 3.1.1: 30 degrees per step of the low nibble, as on the downloads (tests/test_claims.py):
+    unit 1 at L1 (and System K's single unit), split-phase unit 2 at 180, three-phase units 2 and 3 at 120 and 240;
+    and the mode bits as the file names say, none on L1."""
+    for n, v in files.items():
+        name = os.path.basename(n)
+        angle = 180 if "split_unit2" in name else 120 if "3phase" in name and "unit2" in name else \
+            240 if "3phase" in name and "unit3" in name else 0
+        mode = 0xC0 if "floating_with_return" in name else 0x80 if "floating" in name else 0x00
+        assert ((v.group.phase_byte & 0x0F) * 30, v.group.phase_byte & 0xC0) == (angle, mode), (n, hex(v.group.phase_byte))
+
+
+def test_the_aes_currents_second_copy_does_not_follow_setting_5(files):
+    """mk2vsc/fields.py setting 50: VEConfigure's second copy stores amps x 2300 even where setting 5 reads 231 V
+    (System K), so it is not amps x the output voltage."""
+    k = files["system_k/system_k_saved_by_veconfigure.vsc"]
+    assert k.schema[5].decode(k.setting(5)) == 231
+    amps = k.schema[50].decode(k.setting(50))
+    stored = dict(k.datafile)[50]
+    assert amps and stored == pytest.approx(amps * 2300) and stored != pytest.approx(amps * 231 * 10)

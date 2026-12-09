@@ -24,7 +24,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 from .sections import RvmsFile, SECTION_MK2
 from .units import units_by_serial, unit_blocks, check_layout, SPLIT_PHASE_PAIR_SLOTS
-from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED, fitted
+from .fields import lookup, CONFIRMED, HIGH, Field, BY_NAME, DC_VOLT_IDS, GRID_CODE_LOCKED, GRID_TAB_LOCKED, fitted
 from .assistants import parse_assistant_area
 from .schema import schema_of, nominal_voltage
 
@@ -129,6 +129,10 @@ def set_settings(data: bytes, changes: Iterable[Tuple[Optional[str], object, obj
     for serial, name, value in changes:
         fld = fields[lookup(name).id]
         _refuse_locked(fld)
+        targets = list(by_serial.values()) if serial is None else [by_serial[serial]] if serial in by_serial else None
+        if targets is None:
+            raise WriteRefused(f"serial {serial} not in file (have {sorted(by_serial)})")
+        _refuse_grid_tab(fld, targets)
         if fld.schema_mismatch:
             raise WriteRefused(f"{fld.name}: {fld.schema_mismatch}; mk2vsc does not encode a value it cannot decode")
         if fld.confidence not in (CONFIRMED, HIGH) and not allow_unverified:
@@ -140,7 +144,8 @@ def set_settings(data: bytes, changes: Iterable[Tuple[Optional[str], object, obj
         except ValueError as e:
             raise WriteRefused(str(e))
         if fld.scale == 1.0 and not fld.period and float(value) != float(fld.decode(new_raw)):
-            raise WriteRefused(f"{fld.name} is an integer field; {value} would be rounded to {fld.decode(new_raw)}")
+            kind = f"is stored in steps of {fld.multiplier} {fld.unit}" if fld.multiplier != 1 else "is an integer field"
+            raise WriteRefused(f"{fld.name} {kind}; {value} would be rounded to {fld.decode(new_raw)}")
         info = schema[fld.id]
         if not allow_out_of_range and not info.unused and not info.in_range(new_raw):
             raise WriteRefused(f"{fld.name}: raw {new_raw} is outside the device's own range {info.min}..{info.max} "
@@ -151,9 +156,6 @@ def set_settings(data: bytes, changes: Iterable[Tuple[Optional[str], object, obj
             if not (lo <= fld.decode(new_raw) <= hi):
                 raise WriteRefused(f"{fld.name}={fld.decode(new_raw)} {fld.unit} is outside the plausible range "
                                    f"{lo:g}..{hi:g} for a {nominal} V system; pass allow_out_of_range=True if you mean it")
-        targets = list(by_serial.values()) if serial is None else [by_serial[serial]] if serial in by_serial else None
-        if targets is None:
-            raise WriteRefused(f"serial {serial} not in file (have {sorted(by_serial)})")
         for u in targets:
             edits.append(_poke(f, payloads, touched_sections, u, fld, new_raw))
 
@@ -176,6 +178,17 @@ def _refuse_locked(fld: Field) -> None:
                            f"(81, 128, 129-189, 190, 191); mk2vsc never edits these one at a time and there is no "
                            f"override. A grid code reaches a device through VEConfigure, or by file only as a complete "
                            f"device-authored block (fresh download, or `mk2vsc assistant reinstall`)")
+
+
+def _refuse_grid_tab(fld: Field, targets) -> None:
+    """A setting VEConfigure locks while a named grid code is selected is not edited on a block that has one
+    (fields.GRID_TAB_LOCKED; docs/SAFETY.md).  No override."""
+    coded = [u for u in targets if u.setting(81) > 1]
+    if fld.id in GRID_TAB_LOCKED and coded:
+        raise WriteRefused(f"{fld.name} (setting {fld.id}) is locked in VEConfigure while a named grid code is "
+                           f"selected, and {coded[0].serial} has grid code {coded[0].setting(81)} (setting 81): the grid "
+                           f"code governs it, so mk2vsc does not change it behind the grid code and there is no "
+                           f"override. Change it in VEConfigure")
 
 
 def _prepare(data: bytes):

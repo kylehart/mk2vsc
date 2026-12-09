@@ -5,9 +5,13 @@ the *table* is what needs revising.
 """
 import collections
 import datetime as dt
+import os
+import struct
+
+from tests.conftest import FIXTURES
 
 from mk2vsc.schema import schema_of
-from mk2vsc.sections import RvmsFile
+from mk2vsc.sections import MAGIC, RvmsFile
 from mk2vsc.units import unit_blocks, N_SETTINGS
 from mk2vsc.fields import BY_ID, FIELDS, CONFIRMED, HIGH, UNKNOWN
 
@@ -280,3 +284,91 @@ def test_settings_1_and_49_per_system(good_files, manifest):
     assert all(s1[s] == {0x4DFE} for s in "ABCDFG"), dict(s1)
     assert s1["H"] == s1["I"] == {0x5DFE}
     assert 0xCDFE in s1["E"] and len(s1["E"]) == 6
+
+
+def test_units_per_phase_and_unit_mask(good_files, manifest):
+    """docs/FORMAT.md 3.1 and 3.1.1: +0x2f is the number of units on the block's phase on its phase master and 0xff
+    on the others, +0x30 repeats it, +0x31 has one bit per unit, and three zero bytes follow. On every device
+    download and GUI export (our prepared files include grafts whose two blocks share slot (00, 0))."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    seen = set()
+    for name, data in good_files.items():
+        if by_file[name]["origin"] not in ("download", "gui-export"):
+            continue
+        blocks = unit_blocks(RvmsFile.parse(data))
+        phases = len({u.phase_byte for u in blocks})
+        for u in blocks:
+            at = u.header_shift
+            is_master = u.unit_index == u.assistant_flag & 0x03
+            assert u.units_per_phase == (len(blocks) // phases if is_master else None), (name, u.serial)
+            assert u.u8(0x30 + at) == u.u8(0x2F + at), (name, u.serial)
+            assert u.unit_mask == (1 << len(blocks)) - 1, (name, u.serial)
+            assert u.raw[0x32 + at: 0x35 + at] == bytes(3), (name, u.serial)
+            seen.add((len(blocks), u.units_per_phase, u.unit_mask))
+    assert seen == {(1, 1, 0x01), (2, 1, 0x03), (3, 1, 0x07), (6, 2, 0x3F), (6, None, 0x3F)}, seen
+
+
+def _schema_firmwares(f):
+    return {struct.unpack_from("<I", s.payload, 4)[0] & 0xFFFFFF for s in f.sections if s.name == b"BareSettingInfo"}
+
+
+def test_the_second_firmware_word_names_a_schema_of_the_file(good_files, manifest):
+    """docs/FORMAT.md 3.4: on every block, +0x22 is the firmware of one of the file's BareSettingInfo sections. The
+    +0x1b word differs from it on System I, the first part of System J and two of System G's three blocks; the
+    parts of System J are read cut at their headers (tests/test_sections.py)."""
+    system = _system_of(manifest)
+    files = [(name, RvmsFile.parse(data)) for name, data in good_files.items()]
+    j = os.path.join(FIXTURES, "system_j", "system_j_2026-02-06_download_ess_deviceform_1.rvms")
+    data = open(j, "rb").read()
+    starts = [i for i in range(len(data)) if data.startswith(MAGIC, i)]
+    starts = [s - 2 for s in starts] + [len(data)]
+    files += [(f"J part {n}", RvmsFile.parse(data[a:b])) for n, (a, b) in enumerate(zip(starts, starts[1:]))]
+    differ = collections.defaultdict(set)
+    for name, f in files:
+        schemas = _schema_firmwares(f)
+        for u in unit_blocks(f):
+            assert u.firmware_version_2 in schemas, (name, u.serial, u.firmware_version_2, schemas)
+            key = name if name.startswith("J") else system[name]
+            if u.firmware_version != u.firmware_version_2 and key != "extra":   # private fixtures: the claim above only
+                differ[key].add((u.unit_index, u.firmware_version, u.firmware_version_2))
+    assert dict(differ) == {
+        "I": {(0, 2053459, 2753459), (1, 2053459, 2753459)},
+        "J part 0": {(0, 1971508, 2671508)},
+        "G": {(0, 2623570, 2698570), (2, 2623570, 2698570)},
+    }, dict(differ)
+
+
+def test_the_header_length_at_0x26_places_the_fields_after_it(good_files, manifest):
+    """docs/FORMAT.md 3.1: the u16 at +0x26 is 6 on the corpus header and 4 on the shorter one, the number of bytes
+    between it and the byte at +0x2e (+0x2c on the shorter header), whose value follows the system. The reader
+    takes the shift from it and requires the serial where it says (tests/test_layout.py)."""
+    system = _system_of(manifest)
+    seen = collections.defaultdict(set)
+    for name, u in _units(good_files):
+        assert u.u16(0x26) == 6 + u.header_shift, (name, u.serial)
+        if system[name] != "extra":
+            seen[(u.u16(0x26), u.u8(0x2E + u.header_shift))].add(system[name])
+    assert dict(seen) == {(6, 0x02): set("ABCDE"), (6, 0x2F): set("FGH"), (4, 0x03): {"I"}}, dict(seen)
+
+
+def test_the_phase_bytes_low_nibble_is_the_phase_angle_and_bits_6_7_the_mode(good_files, manifest):
+    """docs/FORMAT.md 3.1.1: the angles each system's topology implies, 30 degrees per step of the low nibble; System
+    E's files are named after their angle and System I's after its mode (the .vsc side is in tests/test_vsc.py)."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    split, three = {0, 180}, {0, 120, 240}
+    expected = {"A": split, "B": split, "C": split, "D": split, "F": {0}, "G": three, "H": three, "I": split}
+    modes = collections.defaultdict(set)
+    for name, data in good_files.items():
+        e = by_file[name]
+        if e["system"] == "extra" or e["origin"] not in ("download", "gui-export"):
+            continue
+        blocks = unit_blocks(RvmsFile.parse(data))
+        want = expected.get(e["system"]) or {0, 240 if "240" in e["contributed"] else 120}
+        assert {u.phase_angle for u in blocks} == want, (name, [hex(u.phase_byte) for u in blocks])
+        for u in blocks:
+            assert (u.phase_mode is None) == (u.phase_angle == 0), (name, u.serial)
+            if u.phase_mode:
+                modes[e["system"]].add(u.phase_mode)
+    assert dict(modes) == {"A": {"floating"}, "B": {"floating"}, "C": {"floating"}, "D": {"floating"},
+                           "E": {"fixed"}, "G": {"fixed"}, "H": {"fixed"}, "I": {"floating with return"}}, dict(modes)
+    assert "floating_with_return" in by_file[next(n for n in good_files if by_file[n]["system"] == "I")]["contributed"]

@@ -55,6 +55,10 @@ OFF_NEXT_PTR = 0x0F
 OFF_HEADER_CONST = 0x13
 OFF_UNIT_CONST = 0x17
 OFF_FIRMWARE = 0x1B
+OFF_FIRMWARE_2 = 0x22   # the second firmware word; names the file's schema on every block read
+OFF_UNITS_PER_PHASE = 0x2F   # units on the block's phase, on the phase master; 0xff on the others
+OFF_UNITS_PER_PHASE_2 = 0x30  # the same byte again on every block read
+OFF_UNIT_MASK = 0x31     # one bit per unit in the system
 OFF_SLOT_A = 0x35        # phase byte
 OFF_ASSISTANT_FLAG = 0x36
 OFF_SLOT_B = 0x37        # unit index
@@ -71,8 +75,12 @@ OFF_SETTINGS_DEVICE = 0x59
 UPLOAD_SHIFT = 10
 # The shorter block header: two bytes fewer before the unit-count field, so every field this module names from the
 # phase byte on sits two bytes earlier (settings at +0x57).  Observed on one format 1.30 download attached to
-# mk2vsc-70, in device form only; detected by where the serial sits, not by the file's version string.
+# mk2vsc-70, in device form only.  Told apart by the u16 at +0x26, the number of header bytes that follow it before
+# the byte at +0x2e (jonrisby, mk2vsc-70): 6 on every corpus block, 4 on the shorter header.  Not by the file's
+# version string.
 SHORT_HEADER_SHIFT = -2
+OFF_EXT_LEN = 0x26
+SHIFT_BY_EXT_LEN = {6: 0, 4: SHORT_HEADER_SHIFT}   # the two declared lengths read; any other is refused
 N_SETTINGS = 192          # settings 0..191 precede the assistant area; the schema has 192 records too
 PREFIX_LEN = 15 + 4       # name + next pointer: the bytes of ``raw`` before the payload
 SETTINGS_END_DEVICE = OFF_SETTINGS_DEVICE + 2 * N_SETTINGS          # 0x1d9: first byte after the settings array
@@ -91,6 +99,7 @@ SPLIT_PHASE_PAIR_SLOTS = ((0x00, 0), (0x86, 1))
 # 06, 84 and 88 are seen only in the System Configurator demo files of System L (.vsc and .vms; mk2vsc/vsc.py).
 PHASE_LABELS = {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x06: "L2 (split-phase)", 0x86: "L2 (split-phase)",
                 0xC6: "L2 (split-phase)", 0x84: "L2", 0x88: "L3"}
+PHASE_MODES = {0x00: "fixed", 0x80: "floating", 0xC0: "floating with return"}   # phase byte bits 7 and 6
 
 
 def split_phase_pair_refusal(units) -> Optional[str]:
@@ -117,6 +126,13 @@ def high_byte_note(high: int) -> str:
     """The text `census` and `show` append to a firmware number when the stored word carries a non-zero high
     byte (docs/FORMAT.md 3.3).  Empty when it is zero, so corpus output is unchanged."""
     return f" (word high byte 0x{high:02x})" if high else ""
+
+
+def firmware_note(u: "UnitBlock") -> str:
+    """What `census` and `show` append to the firmware number at +0x1b: the word's high byte when set, and the
+    second firmware word at +0x22 when it differs (docs/FORMAT.md 3.1, 3.3).  Empty on Systems A to D."""
+    second = f" (+0x22: {u.firmware_version_2})" if u.firmware_version_2 != u.firmware_version else ""
+    return high_byte_note(u.firmware_word_high_byte) + second
 
 # Byte offsets (device form) that change on a re-save with NO setting change.  Never treat as settings.
 VOLATILE_DEVICE = {OFF_NEXT_PTR, OFF_NEXT_PTR + 1, OFF_SAVE_TS_DEVICE, OFF_SAVE_TS_DEVICE + 1,
@@ -148,23 +164,28 @@ class UnitBlock:
                                   f"then the assistant area and the checksum")
 
     def _check_layout(self, what: str) -> None:
-        """Refuse a header that does not match a layout we have read (docs/FORMAT.md 3.1): the header word,
-        the length-prefixed serial, the form marker and the length word in front of the settings array.  All
-        four hold on every block in the corpus; a block that fails one would otherwise be read at the wrong
-        offset and return wrong settings with valid checksums (mk2vsc-70).  The serial's position also tells
-        the shorter header (``SHORT_HEADER_SHIFT``) from the corpus one; the shorter header is read in device
-        form only."""
+        """Refuse a header that does not match a layout we have read (docs/FORMAT.md 3.1): the header word, the
+        declared length at +0x26, the length-prefixed serial where that length puts it, the form marker and the
+        length word in front of the settings array.  All five hold on every block in the corpus; a block that fails
+        one would otherwise be read at the wrong offset and return wrong settings with valid checksums (mk2vsc-70).
+        The declared length tells the shorter header (``SHORT_HEADER_SHIFT``) from the corpus one, and the serial
+        must agree with it; the shorter header is read in device form only."""
         if self.u32(OFF_HEADER_CONST) != HEADER_WORD:
             raise UnsupportedLayout(what, f"header word at +0x{OFF_HEADER_CONST:x} must be {HEADER_WORD}",
                                     str(self.u32(OFF_HEADER_CONST)))
-        for shift in (0, SHORT_HEADER_SHIFT):
-            if self.u16(OFF_SERIAL_LEN + shift) == SERIAL_LEN and self.raw[OFF_SERIAL + shift: OFF_SERIAL + shift + 2] == b"HQ":
-                self._header_shift = shift
-                break
-        else:
-            raise UnsupportedLayout(what, f"an {SERIAL_LEN}-character serial must start at +0x{OFF_SERIAL:x}, "
-                                    f"after its length at +0x{OFF_SERIAL_LEN:x} (or two bytes earlier, the shorter "
-                                    f"header)", self.raw[OFF_SERIAL_LEN - 2: OFF_SERIAL + 4].hex(" "))
+        declared = self.u16(OFF_EXT_LEN)
+        if declared not in SHIFT_BY_EXT_LEN:
+            raise UnsupportedLayout(what, f"the header length at +0x{OFF_EXT_LEN:x} must be 6 (the corpus header) or 4 "
+                                    f"(the shorter header); mk2vsc places every field after it by that length",
+                                    str(declared))
+        shift = SHIFT_BY_EXT_LEN[declared]
+        if not (self.u16(OFF_SERIAL_LEN + shift) == SERIAL_LEN
+                and self.raw[OFF_SERIAL + shift: OFF_SERIAL + shift + 2] == b"HQ"):
+            raise UnsupportedLayout(what, f"an {SERIAL_LEN}-character serial must start at +0x{OFF_SERIAL + shift:x}, "
+                                    f"after its length at +0x{OFF_SERIAL_LEN + shift:x}, where the header length "
+                                    f"{declared} at +0x{OFF_EXT_LEN:x} puts it",
+                                    self.raw[OFF_SERIAL_LEN + shift - 2: OFF_SERIAL + shift + 4].hex(" "))
+        self._header_shift = shift
         at = OFF_BLOB + self._header_shift
         blob = self.raw[at: at + len(UPLOAD_BLOB_PREFIX)]
         if any(blob[:10]) and (blob != UPLOAD_BLOB_PREFIX or self._header_shift):
@@ -224,6 +245,13 @@ class UnitBlock:
         return self.firmware_word & FIRMWARE_MASK
 
     @property
+    def firmware_version_2(self) -> int:
+        """The low 24 bits of the second firmware word at +0x22.  Equal to ``firmware_version`` on most blocks; where
+        they differ (System I, System G's first and third block, the first part of System J) it is +0x22 that names
+        the firmware of one of the file's ``BareSettingInfo`` sections, on every block read (docs/FORMAT.md 3.1)."""
+        return self.u32(OFF_FIRMWARE_2) & FIRMWARE_MASK
+
+    @property
     def firmware_word_high_byte(self) -> int:
         """Bits 24..31 of the firmware word: 0 on every corpus block; 0xc7 on one GUI-saved three-unit file seen
         outside the corpus (docs/FORMAT.md 3.3).  Not part of the firmware number."""
@@ -259,6 +287,19 @@ class UnitBlock:
         return self.u8(OFF_SLOT_B + self.header_shift)
 
     @property
+    def units_per_phase(self) -> Optional[int]:
+        """+0x2f: the number of units on the block's phase, on that phase's master; ``None`` on the other units of
+        the phase, which carry 0xff there.  +0x30 holds the same byte on every block read (docs/FORMAT.md 3.1;
+        O1LER, mk2vsc-70)."""
+        v = self.u8(OFF_UNITS_PER_PHASE + self.header_shift)
+        return None if v == 0xFF else v
+
+    @property
+    def unit_mask(self) -> int:
+        """+0x31: one bit per unit in the VE.Bus system, ``(1 << units) - 1`` on every block read (docs/FORMAT.md 3.1)."""
+        return self.u8(OFF_UNIT_MASK + self.header_shift)
+
+    @property
     def slot(self) -> tuple:
         """``(phase_byte, unit_index)``: the pair as the blocks are keyed by ``upload_form`` and the graft."""
         return (self.phase_byte, self.unit_index)
@@ -266,6 +307,20 @@ class UnitBlock:
     @property
     def phase_label(self) -> str:
         return PHASE_LABELS.get(self.phase_byte, f"?0x{self.phase_byte:02x}")
+
+    @property
+    def phase_angle(self) -> int:
+        """The angle of the unit's phase in degrees: the phase byte's low nibble in 30-degree steps (0 L1, 120, 180 the
+        split-phase leg, 240).  Observed on every block of Systems A to I (docs/FORMAT.md 3.1.1; O1LER, mk2vsc-70)."""
+        return (self.phase_byte & 0x0F) * 30
+
+    @property
+    def phase_mode(self) -> Optional[str]:
+        """The phase mode System Configurator sets, from the phase byte's bits 6 and 7: ``fixed``, ``floating`` or
+        ``floating with return``; ``None`` on an L1 unit, which carries no mode bits (docs/FORMAT.md 3.1.1)."""
+        if not self.phase_angle:
+            return None
+        return PHASE_MODES.get(self.phase_byte & 0xC0, f"?0x{self.phase_byte & 0xC0:02x}")
 
     @property
     def phase_summary(self) -> str:
@@ -339,8 +394,11 @@ class UnitBlock:
             "assistant_present": self.has_assistant_flag,
             "slot": self.slot,
             "phase": self.phase_label,
+            "phase_angle": self.phase_angle,
+            "phase_mode": self.phase_mode,
             "unit_index": self.unit_index,
             "firmware": self.firmware_version,
+            "firmware_2": self.firmware_version_2,
             "firmware_word_high_byte": self.firmware_word_high_byte,
             "unit_constant": f"{self.unit_constant:08x}",
             "save_time_utc": self.save_datetime.isoformat() if self.save_datetime else None,

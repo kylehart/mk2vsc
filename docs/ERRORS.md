@@ -211,8 +211,9 @@ our corpus only; other layouts are Unknown (docs/FORMAT.md section 7).
 ### UnsupportedLayout  "BareSettingData (inverter block N): <check>; found <bytes>"
 
 The file's sections and checksums are fine, but an inverter block's header is not one mk2vsc has read: the
-header word at +0x13 is not 3, the 11-character serial is neither at +0x3a nor two bytes earlier (the shorter
-header), +0x45 holds neither ten zero bytes nor the GUI blob, a block with the shorter header is in upload form, or
+header word at +0x13 is not 3, the header length at +0x26 is neither 6 nor 4 (the shorter header), the
+11-character serial is not where that length puts it (+0x3a, or two bytes earlier), +0x45 holds neither ten zero
+bytes nor the GUI blob, a block with the shorter header is in upload form, or
 `0x0180` is not directly before the settings array (docs/FORMAT.md 3.1, "The layout check").
 The message names the block, the check that failed and what the block holds there. `show`, `census`, `check`,
 `verify`, `diagnose` (status `unparseable`), `mk2vsc.load` and `decode_bytes` refuse the file with it;
@@ -222,7 +223,7 @@ The message names the block, the check that failed and what the block holds ther
 Device state: nothing written; mk2vsc only read the file. What it means: the file comes from a firmware, product
 or tool build whose block header differs from every one we hold, so mk2vsc cannot place the settings array and
 will not guess. What to do: run `mk2vsc validate` on it and open a "fixture wanted" issue with the message; a
-shared file names the layout for everyone. Confidence: the four checks are Observed on every block we hold.
+shared file names the layout for everyone. Confidence: the five checks are Observed on every block we hold.
 
 ### ConcatenatedConfigurations  "the file holds N configurations one after the other ... (at 0x0, 0x...)"
 
@@ -310,4 +311,4 @@ VRM. Confidence: the refusal is tested on a corpus download whose second block w
 | DuplicateSerials (mk2vsc) | no (read only) | download again from VRM | every file held has one block per serial |
 | NoInverterBlocks (mk2vsc) | no (read only) | download again from VRM | no download held lacks a block |
 | SavedSettingsFile (mk2vsc) | no (read only) | `mk2vsc show` reads it; edit a VRM download instead | twelve `.vsc` files held |
-| UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |
+| UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the five header checks observed on every block we hold |
