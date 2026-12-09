@@ -58,6 +58,24 @@ class SectionTooShort(RvmsParseError):
         return (SectionTooShort, (self.section, self.found, self.needed, self.detail))
 
 
+class UnsupportedLayout(RvmsParseError):
+    """A ``BareSettingData`` block parsed, but its header does not match a layout mk2vsc reads.
+
+    Raised by ``units.UnitBlock`` before any setting is read, so no reader returns values from a block whose
+    settings array it cannot place.  ``section`` names the block, ``check`` the header check that failed and
+    ``found`` what the block holds there.  A subclass of ``RvmsParseError``.
+    """
+
+    def __init__(self, section: str, check: str, found: str):
+        self.section, self.check, self.found = section, check, found
+        super().__init__(f"{section}: {check}; found {found}. mk2vsc reads only header layouts it has seen, so it "
+                         "refuses this block rather than guess where its settings are; see docs/ERRORS.md, "
+                         "UnsupportedLayout.")
+
+    def __reduce__(self):
+        return (UnsupportedLayout, (self.section, self.check, self.found))
+
+
 def sum32_le(data: bytes, start: int = 0, end: Optional[int] = None) -> int:
     """Sum ``data[start:end]`` as 32-bit little-endian words modulo 2**32.
 

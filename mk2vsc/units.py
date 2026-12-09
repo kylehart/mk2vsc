@@ -46,7 +46,7 @@ import struct
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
-from .sections import RvmsFile, Section, SECTION_DATA, SECTION_INFO, SectionTooShort
+from .sections import RvmsFile, Section, SECTION_DATA, SECTION_INFO, SectionTooShort, UnsupportedLayout
 from .schema import check_payload as _check_schema_payload
 
 SERIAL_RE = re.compile(rb"HQ[0-9A-Z]{8,12}")
@@ -59,7 +59,12 @@ OFF_SLOT_A = 0x35        # phase byte
 OFF_ASSISTANT_FLAG = 0x36
 OFF_SLOT_B = 0x37        # unit index
 FIRMWARE_MASK = 0xFFFFFF  # the seven-digit firmware number never needs bits 24..31 (9,999,999 < 2**24)
+OFF_SERIAL_LEN = 0x38   # u16 length of the serial that follows
 OFF_SERIAL = 0x3A
+SERIAL_LEN = 11
+HEADER_WORD = 3          # the u32 at +0x13 on every block we have read
+SETTINGS_LEN_WORD = 2 * 192   # 0x0180: the u16 just before the settings array is the array's length in bytes
+UPLOAD_BLOB_PREFIX = bytes.fromhex("010008004a3981804e93d70c")   # every upload-form block we have read
 OFF_BLOB = 0x45          # 10 zero bytes (device form) or 16-byte blob + 4 zeros (upload form)
 OFF_SAVE_TS_DEVICE = 0x4F
 OFF_SETTINGS_DEVICE = 0x59
@@ -97,12 +102,38 @@ class UnitBlock:
     def __post_init__(self):
         # Every fixed-offset read below ends at the settings array; refuse a block that cannot hold it, by name,
         # instead of failing inside ``struct`` (see docs/ERRORS.md, SectionTooShort).
-        need = MIN_PAYLOAD_DEVICE + self.shift
+        what = SECTION_DATA.decode() + f" (inverter block {self.index})"
         have = len(self.section.payload)
+        if len(self.raw) < OFF_SETTINGS_DEVICE + UPLOAD_SHIFT:     # too short to hold even the header we check
+            raise SectionTooShort(what, have, MIN_PAYLOAD_DEVICE,
+                                  f"the {N_SETTINGS}-entry settings array at +0x{OFF_SETTINGS_DEVICE:x} from the name "
+                                  f"start, then the assistant area and the checksum")
+        self._check_layout(what)
+        need = MIN_PAYLOAD_DEVICE + self.shift
         if have < need:
-            raise SectionTooShort(SECTION_DATA.decode() + f" (inverter block {self.index})", have, need,
+            raise SectionTooShort(what, have, need,
                                   f"the {N_SETTINGS}-entry settings array at +0x{self.settings_offset:x} from the name start, "
                                   f"then the assistant area and the checksum")
+
+    def _check_layout(self, what: str) -> None:
+        """Refuse a header that does not match a layout we have read (docs/FORMAT.md 3.1): the header word,
+        the length-prefixed serial, the form marker and the length word in front of the settings array.  All
+        four hold on every block in the corpus; a block that fails one would otherwise be read at the wrong
+        offset and return wrong settings with valid checksums (mk2vsc-70)."""
+        if self.u32(OFF_HEADER_CONST) != HEADER_WORD:
+            raise UnsupportedLayout(what, f"header word at +0x{OFF_HEADER_CONST:x} must be {HEADER_WORD}",
+                                    str(self.u32(OFF_HEADER_CONST)))
+        if self.u16(OFF_SERIAL_LEN) != SERIAL_LEN or self.raw[OFF_SERIAL: OFF_SERIAL + 2] != b"HQ":
+            raise UnsupportedLayout(what, f"an {SERIAL_LEN}-character serial must start at +0x{OFF_SERIAL:x}, "
+                                    f"after its length at +0x{OFF_SERIAL_LEN:x}",
+                                    self.raw[OFF_SERIAL_LEN: OFF_SERIAL + 4].hex(" "))
+        blob = self.raw[OFF_BLOB: OFF_BLOB + len(UPLOAD_BLOB_PREFIX)]
+        if any(blob[:10]) and blob != UPLOAD_BLOB_PREFIX:
+            raise UnsupportedLayout(what, f"+0x{OFF_BLOB:x} must hold 10 zero bytes (device form) or the GUI blob "
+                                    f"{UPLOAD_BLOB_PREFIX.hex()} (upload form)", blob.hex())
+        if self.u16(self.settings_offset - 2) != SETTINGS_LEN_WORD:
+            raise UnsupportedLayout(what, f"the settings array's length word 0x{SETTINGS_LEN_WORD:04x} must sit at "
+                                    f"+0x{self.settings_offset - 2:x}", f"0x{self.u16(self.settings_offset - 2):04x}")
 
     # ------------------------------------------------------------- raw helpers
     @property
@@ -271,7 +302,8 @@ class UnitBlock:
 
 def check_layout(f: RvmsFile) -> None:
     """Raise ``SectionTooShort`` if any section that parsed is too short for the layout mk2vsc reads:
-    the ``BareSettingInfo`` schema (192 records) and every ``BareSettingData`` block (the settings array).
+    the ``BareSettingInfo`` schema (192 records) and every ``BareSettingData`` block (the settings array);
+    ``UnsupportedLayout`` if a block's header is not one mk2vsc reads.
     A file with no ``BareSettingInfo`` at all is left to the callers' existing no-schema handling."""
     for s in f.sections:
         if s.name == SECTION_INFO:

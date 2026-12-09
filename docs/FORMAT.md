@@ -153,17 +153,27 @@ The same System A file, first unit block:
 | +0x35 | u8 | phase byte: `00` or `86` on the corpus pairs (§3.1.1 for other topologies) | Observed |
 | +0x36 | u8 | assistant flag: high nibble `f` = no assistant, `e` = assistant present; low nibble is a phase/role code (`4` with +0x35=`00`, `5` with `86` on the corpus) | Observed |
 | +0x37 | u8 | unit index: `00` or `01` | Observed |
-| +0x3a | 11 + pad | ASCII inverter serial `HQ...`, zero padded | Observed |
+| +0x38 | u16 | `11`, the length of the serial that follows | Observed |
+| +0x3a | 11 | ASCII inverter serial `HQ...` | Observed |
 | +0x45 | 10 | zeros (device form); see §4 for the upload form | Observed |
 | +0x4f | u32 | Unix timestamp stamped when the file was generated (each download of unchanged content carries a new value; the GUI stamps its export). Not an acceptance gate: the device accepted older-stamped files with current content | Observed |
 | +0x53 | u32 | zero | Observed |
-| +0x57 | u16 | `0x0180` in every block | Observed; Unknown |
+| +0x57 | u16 | `0x0180` in every block | Observed; Inferred: the settings array's length in bytes (384 = 192 x 2) |
 | +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code, `f5 ff 01 00` or `f5 ff 01 01` with one) | Observed |
 | +0x1d9 | var | assistant area (§5) | Observed |
 | last 4 | u32 | section checksum (§1.1) | Observed |
 
 **Observed.** Slot bytes on the corpus: in every file the two blocks differ, one being (`00`,`00`) and the
 other (`86`,`01`).
+
+**The layout check.** mk2vsc reads a block only when four header facts hold: the word at +0x13 is 3; an
+11-character serial starting `HQ` sits at +0x3a after its length at +0x38; +0x45 holds ten zero bytes (device
+form) or the GUI blob `01 00 08 00 4a 39 81 80 4e 93 d7 0c` (upload form, §4); and `0x0180` sits directly before
+the settings array. All four hold on every block in the corpus and in every file from other systems we have read.
+A block that fails one is refused with `UnsupportedLayout` (docs/ERRORS.md) before any setting is read. Without
+the check, a block whose header was two bytes shorter (header word 2, mk2vsc-70) read as upload form, because its
+timestamp fell where the blob test looked, and every reader returned settings from twelve bytes too far on (+0x63
+instead of +0x57) while all checksums held.
 
 #### 3.1.1 Phase and unit bytes on other topologies
 
