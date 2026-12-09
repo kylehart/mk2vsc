@@ -477,8 +477,11 @@ The `DatafileSection` payload is u32 `1`, u32 firmware, records of u16 key and f
   55, 67 and 69), 6 for charge current, 10 for setting 6, 2300 for six current settings (16, 28, 50 to 52 and 56),
   and one value each for settings 12 (11445), 45 (26.714...), 47 (53) and 87 (-1000). A setting that decodes to 0
   gives no factor (8 of the 135 below 190).
-* **Unknown:** what the factors other than 1 mean, and the keys from 0x8000 (35 on System K, 38 on System L;
-  O1LER infers checkbox and selector states).
+* **Observed:** for setting 87 the factor, -1000, gives -raw / 12.8, the mV/°C that O1LER read on VEConfigure's
+  screen (829 = -64.8). For settings 50 and 51 the factor is 2300 on System K too, whose setting 5 reads 231 V, so
+  the copy does not scale them by the output voltage (`tests/test_vsc.py`).
+* **Unknown:** what the other factors above 1 mean (O1LER reads 1680 as VEConfigure's unit for volts: 14.00 V is
+  23520), and the keys from 0x8000 (35 on System K, 38 on System L; O1LER infers checkbox and selector states).
 
 **What the contributor's A/B test shows, and what it does not.** O1LER changed setting 4 in the settings array of
 a saved file (31 → 25, `test_a`). Separately, they changed key 4 in its `DatafileSection` (186 → 120, `test_b`).

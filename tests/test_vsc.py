@@ -294,3 +294,13 @@ def test_the_phase_bytes_low_nibble_is_the_angle_each_file_is_named_after(files)
             240 if "3phase" in name and "unit3" in name else 0
         mode = 0xC0 if "floating_with_return" in name else 0x80 if "floating" in name else 0x00
         assert ((v.group.phase_byte & 0x0F) * 30, v.group.phase_byte & 0xC0) == (angle, mode), (n, hex(v.group.phase_byte))
+
+
+def test_the_aes_currents_second_copy_does_not_follow_setting_5(files):
+    """mk2vsc/fields.py setting 50: VEConfigure's second copy stores amps x 2300 even where setting 5 reads 231 V
+    (System K), so it is not amps x the output voltage."""
+    k = files["system_k/system_k_saved_by_veconfigure.vsc"]
+    assert k.schema[5].decode(k.setting(5)) == 231
+    amps = k.schema[50].decode(k.setting(50))
+    stored = dict(k.datafile)[50]
+    assert amps and stored == pytest.approx(amps * 2300) and stored != pytest.approx(amps * 231 * 10)
