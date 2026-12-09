@@ -10,6 +10,11 @@
 # matched case-insensitively; blank lines and lines starting with # are ignored. A linked git worktree
 # without its own copy uses the main worktree's.
 #
+# A line starting with ! is an allowed phrase instead (an extended regular expression, also matched
+# case-insensitively): text that a private term may appear inside, such as a public product name. A text
+# hit is dropped when every private match on its line lies inside an allowed phrase. Allowed phrases
+# never apply to fixture files or fixture paths. docs/PRACTICES.md says which phrases are allowed and why.
+#
 # Without a private list the scan fails rather than pass on the generic checks alone.
 # --generic-only runs the generic checks alone, for CI and for contributors, who do not hold the list.
 set -u
@@ -42,10 +47,13 @@ if [ -n "$(git ls-files -- tools/leakscan.local 2>/dev/null)" ]; then
 fi
 
 private=""
+allowed=""
 nterms=0
 if [ "$generic_only" = 0 ]; then
   if [ -f "$list" ]; then
     terms=$(awk 1 "$list" | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' || true)
+    allowed=$(printf '%s\n' "$terms" | sed -n 's/^!//p' | paste -sd'|' - || true)
+    terms=$(printf '%s\n' "$terms" | grep -v '^!' || true)
     nterms=$(printf '%s\n' "$terms" | grep -c . || true)
     private=$(printf '%s\n' "$terms" | grep . | paste -sd'|' - || true)
   fi
@@ -55,9 +63,40 @@ if [ "$generic_only" = 0 ]; then
     echo "tools/leakscan.sh --generic-only to run the generic checks alone (CI, contributors)." >&2
     exit 2
   fi
-  echo | grep -E -i -e "$private" >/dev/null 2>&1
-  if [ $? -eq 2 ]; then echo "LEAK SCAN NOT RUN: a line in $list is not a valid extended regular expression." >&2; exit 2; fi
+  for re in "$private" ${allowed:+"$allowed"}; do
+    echo | grep -E -i -e "$re" >/dev/null 2>&1
+    if [ $? -eq 2 ]; then echo "LEAK SCAN NOT RUN: a line in $list is not a valid extended regular expression." >&2; exit 2; fi
+  done
 fi
+
+# Drop a text hit when every private match on its line lies inside an allowed phrase. Spans are compared on
+# the original line: removing the allowed text first could cut a longer private match short and hide it.
+# The patterns go through ENVIRON, not awk -v, which would turn \. into . before matching.
+allow_filter() {
+  if [ -z "$allowed" ]; then cat; return 0; fi
+  LEAK_PRIVATE="$private" LEAK_ALLOWED="$allowed" awk '
+    # every match of re in s, leftmost-longest from each start position: starts in st, ends in en
+    function spans(s, re, st, en,    n, pos, off) {
+      n = 0; pos = 1
+      while (pos <= length(s) && match(substr(s, pos), re)) {
+        off = pos + RSTART - 1
+        if (RLENGTH > 0) { n++; st[n] = off; en[n] = off + RLENGTH - 1 }
+        pos = off + 1
+      }
+      return n
+    }
+    NF {
+      s = tolower($0)
+      np = spans(s, tolower(ENVIRON["LEAK_PRIVATE"]), ps, pe)
+      na = spans(s, tolower(ENVIRON["LEAK_ALLOWED"]), al, ae)
+      for (i = 1; i <= np; i++) {
+        inside = 0
+        for (j = 1; j <= na; j++) if (al[j] <= ps[i] && pe[i] <= ae[j]) { inside = 1; break }
+        if (!inside) { print; next }
+      }
+    }'
+  return 0
+}
 
 skip=(--exclude-dir=.git --exclude-dir=.venv --exclude-dir=.pytest_cache --exclude-dir=__pycache__
       --exclude-dir=fixtures --exclude-dir="*.egg-info" --exclude=leakscan.local)
@@ -69,7 +108,7 @@ bin=$(grep -l -a -E "$portal|$serial" "${binaries[@]}" 2>/dev/null || true)
 names=""
 if [ -n "$private" ]; then
   hits="$hits
-$(grep -rIn -i -E "$private" "${skip[@]}" . || true)"
+$(grep -rIn -i -E "$private" "${skip[@]}" . | allow_filter)"
   bin="$bin
 $(grep -l -a -i -E "$private" "${binaries[@]}" 2>/dev/null || true)"
   names=$(find fixtures | grep -i -E "$private" || true)
