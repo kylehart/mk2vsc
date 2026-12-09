@@ -46,7 +46,7 @@ import struct
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
-from .sections import RvmsFile, Section, SECTION_DATA, SECTION_INFO, SectionTooShort, UnsupportedLayout
+from .sections import RvmsFile, Section, SECTION_DATA, SECTION_INFO, SectionTooShort, UnsupportedLayout, NoInverterBlocks, DuplicateSerials
 from .schema import check_payload as _check_schema_payload, schema_of as _schema_of
 
 SERIAL_RE = re.compile(rb"HQ[0-9A-Z]{8,12}")
@@ -353,14 +353,17 @@ def check_layout(f: RvmsFile) -> None:
     """Raise ``SectionTooShort`` if any section that parsed is too short for the layout mk2vsc reads:
     the ``BareSettingInfo`` schema (192 records) and every ``BareSettingData`` block (the settings array);
     ``ConflictingSchemas`` if the file carries several schemas whose records differ;
-    ``UnsupportedLayout`` if a block's header is not one mk2vsc reads.
+    ``UnsupportedLayout`` if a block's header is not one mk2vsc reads; ``NoInverterBlocks`` if there is no block;
+    ``DuplicateSerials`` if two blocks carry one serial.
     A file with no ``BareSettingInfo`` at all is left to the callers' existing no-schema handling."""
     infos = [s for s in f.sections if s.name == SECTION_INFO]
     for s in infos:
         _check_schema_payload(s.payload)
     if len(infos) > 1:
         _schema_of(f)                     # ConflictingSchemas when their records differ
-    unit_blocks(f)
+    if not unit_blocks(f):
+        raise NoInverterBlocks()
+    units_by_serial(f)                    # DuplicateSerials
 
 
 def unit_blocks(f: RvmsFile) -> List[UnitBlock]:
@@ -377,6 +380,6 @@ def units_by_serial(f: RvmsFile) -> Dict[str, UnitBlock]:
     d: Dict[str, UnitBlock] = {}
     for u in unit_blocks(f):
         if u.serial in d:
-            raise ValueError(f"duplicate serial {u.serial} in file")
+            raise DuplicateSerials(u.serial)
         d[u.serial] = u
     return d

@@ -99,3 +99,27 @@ def test_cli_refuses_differing_records(conflicting, verb, tmp_path, capsys):
     assert main([verb, str(p)]) != 0
     cap = capsys.readouterr()
     assert "BareSettingInfo sections" in cap.out + cap.err
+
+
+def test_the_assistant_transforms_refuse_a_schema_between_blocks(tmp_path, capsys):
+    """The upload-form transforms were derived on files whose blocks are their last sections. A System D ESS pair
+    with its schema repeated after the first block is refused by name, by the library and the CLI, before any
+    payload is placed."""
+    from mk2vsc.assistant import remove_assistant, reinstall_assistant, AssistantRefused
+    from mk2vsc.upload_form import to_upload_form, TransformRefused
+    f = RvmsFile.parse(open(os.path.join(FIXTURES, "system_d", "system_d_2026-09-04_download_ess_deviceform_1.rvms"), "rb").read())
+    sections = list(f.sections)
+    sections.insert(sections.index(f.unit_sections[0]) + 1, Section.build(SECTION_INFO, 0, f.section(SECTION_INFO).payload, 0))
+    data = RvmsFile(magic_raw=f.magic_raw, sections=sections, length=0).rebuild().to_bytes()
+    order = "Mk2vscInfo, BareSettingInfo, BareSettingData, BareSettingInfo, BareSettingData"
+    assert mk2vsc.loads(data).value("absorption")          # the readers take it: the two schemas are identical
+    with pytest.raises(TransformRefused, match=f"last sections; this file's sections are {order}$"):
+        to_upload_form(data, timestamp=1_788_000_000)
+    for fn in (remove_assistant, reinstall_assistant):
+        with pytest.raises(AssistantRefused, match="inverter blocks are their last sections"):
+            fn(data, timestamp=1_788_000_000)
+    src, out = tmp_path / "two.rvms", tmp_path / "out.rvms"
+    src.write_bytes(data)
+    assert main(["assistant", "remove", str(src), "-o", str(out), "--resets-the-vebus"]) == 1
+    assert "REFUSED: the assistant transforms are derived on files whose inverter blocks" in capsys.readouterr().err
+    assert not out.exists()

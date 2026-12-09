@@ -43,7 +43,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-994 tests, under seven seconds: 993 pass, and the private-fixture refusal test is skipped unless `MK2VSC_EXTRA_FIXTURES` names
+998 tests, under seven seconds: 997 pass, and the private-fixture refusal test is skipped unless `MK2VSC_EXTRA_FIXTURES` names
 a directory holding a file the reader refuses.
 
 ## The corpus and its limits

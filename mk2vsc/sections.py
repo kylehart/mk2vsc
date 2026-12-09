@@ -119,6 +119,39 @@ class ConcatenatedConfigurations(RvmsParseError):
         return (ConcatenatedConfigurations, (self.starts,))
 
 
+class NoInverterBlocks(RvmsParseError):
+    """The file's sections parse, but none is a ``BareSettingData`` block, so it holds no inverter's settings.
+
+    Raised by ``units.check_layout``, so every reader that reports or judges settings refuses the file by name
+    instead of printing an empty table or passing a check over zero inverters; ``validate`` still reports the
+    container and its checksums.
+    """
+
+    def __init__(self):
+        super().__init__("the file carries no BareSettingData section, so it holds no inverter's settings to read or "
+                         "check; see docs/ERRORS.md, NoInverterBlocks.")
+
+    def __reduce__(self):
+        return (NoInverterBlocks, ())
+
+
+class DuplicateSerials(RvmsParseError):
+    """Two inverter blocks of the file carry the same serial.
+
+    Raised by ``units.check_layout`` and ``units.units_by_serial``.  mk2vsc compares, checks and edits blocks by
+    serial, because block order is not stable between downloads; with two blocks of one serial it would have to
+    guess which is which.  Every file we hold has one block per serial.
+    """
+
+    def __init__(self, serial: str):
+        self.serial = serial
+        super().__init__(f"two inverter blocks carry the serial {serial}; mk2vsc tells blocks apart by serial, so it "
+                         "does not read or edit this file; see docs/ERRORS.md, DuplicateSerials.")
+
+    def __reduce__(self):
+        return (DuplicateSerials, (self.serial,))
+
+
 class SavedSettingsFile(RvmsParseError):
     """The file is a VEConfigure settings file (``.vsc``), not a VRM download.
 
