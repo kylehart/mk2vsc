@@ -25,33 +25,50 @@ the section checksum. The area is one record and a tail:
     tail   := 0xff padding | ff | u16 free-space counter   (bare, container and stub blocks)
 
 The four bytes just before the length are settings 190 and 191, the grid-code / loss-of-mains words
-(`ff ff ff ff` when no grid code was ever applied, `f5 ff` + a word with low byte 1 and high byte 0 to 3 with one; see
-docs/FIELDS.md). They are part of the settings array, not of the assistant record.
+(`ff ff ff ff` when no grid code was ever applied; with one, the loss-of-mains word and a word carrying the code
+and a save count, `f5 ff` + 0x0001 to 0x0301 on Systems A to D; see docs/FIELDS.md). They are part of the settings array, not of the assistant record.
 
 | Block state | Area bytes (device form) | Meaning |
 |---|---|---|
-| bare | `00 00 ff 00 0b` (5 bytes) | length 0; free = 2816 |
+| bare | `00 00 ff 00 0b` (5 bytes) | length 0; free = 2816 (`ff 00 10`, 4096, on the Quattro) |
 | bare, older tool build | `06 00 a7 fe 00 00 57 01 ff fa 0a` | a 6-byte empty container carrying the signature `a7 fe 00 00 57 01`; free = 2810 |
 | stub | `40 00 a7 fe 00 00 57 01` + 0xff filler + `ff c0 0a` | the 64-byte empty container VEConfigure writes when it discards a transplanted assistant; free = 2752 |
-| ESS (GUI installed) | `c0 02` + 704 bytes, or `80 04` + 1152 bytes, then 72 bytes | one record per inverter of the pair; see below |
+| ESS (GUI installed) | `c0 02` + 704 bytes, or `80 04` + 1152 bytes, then 72 bytes (Systems A to D) | one record per inverter; other lengths on other systems, see below |
 
 The free-space counter is 2816 (0x0b00) minus the body length on every bare, container and stub block
-in the corpus. On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold; the
+of Systems A to H, and 4096 (0x1000) minus the body length on the two bare blocks of the System I Quattro.
+On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold; the
 72-byte ESS tail (mostly 0xff, then `0e 00 8e 01 15 00 76 c4 e8 db ff 00 00`) is **not understood**.
 
-## 2. The ESS records (CONFIRMED)
+## 2. The ESS records (CONFIRMED on Systems A to D)
 
-Every GUI-installed ESS system we hold carries exactly two records, one on each inverter: 704 bytes and
+Every block of every ESS download in the corpus carries exactly one record, on every system. What the record
+is depends on the system.
+
+On Systems A to D every GUI-installed ESS install carries exactly two records, one on each inverter: 704 bytes and
 1152 bytes. Which inverter gets which follows its role in the pair (the slot bytes at +0x35/+0x37 and
 the low nibble of the flag at +0x36). Settings 128 and 191 just before the record are grid-code words
-set per inverter; on every GUI-authored install they are equal on each inverter (low byte 1, high byte 0 to 3:
-0x0001, 0x0101, 0x0201, 0x0301), and the two inverters of a pair may carry different values (Systems C
-and D) or the same (Systems A and B).
+set per inverter; on every GUI-authored install on Systems A to D they are equal on each inverter (low byte 1,
+the grid code; high byte 0 to 3, a count of grid-code saves: 0x0001, 0x0101, 0x0201, 0x0301), and the two inverters
+of a pair may carry different counts (Systems C and D) or the same (Systems A and B).
 
 Aligned by role, the 1152-byte body is byte-identical across System C, System B and System A. The 704-byte body
 differs by one byte across systems (a primary/secondary flag near the record start). So the payload is a
 fixed template chosen by role, not a program compiled per inverter. That observation was correct and
 still did not make transplanting work; see section 4.
+
+On the other ESS systems (mk2vsc-70) the records differ (`tests/test_assistants.py`):
+
+| system | shape | records, by unit |
+|---|---|---|
+| E | two-phase pair, 230 V | 1152 on the L1 unit, 704 on the other; each body differs from System A's in 2 bytes; the 4 bytes after `0e 00 8e 01 15 00` in the tail differ from A's in 2 bytes after the 704-byte record and 1 after the 1152-byte one |
+| F | single unit (MultiPlus-II) | 1088; the GUI export holds the same body without its last 6 bytes (`ff` padding), 1082 |
+| G | three-phase, one unit per phase | 1152 on L1, 704 on the other two; the bodies differ from System A's in 923 and 503 bytes, and the tail reads `0e 00 90 01 15 00` |
+| H | three-phase, two units per phase | 934 on the L1 phase master, 168 on the other two phase masters, 53 on each of the three other units; an 18-byte tail without the `ff` padding, reading `0e 00 8d 01 15 00` |
+
+So the record differs with the system, and the u16 after `0e 00` in the tail (0x018e on Systems A to F, 0x0190
+on G, 0x018d on H) differs with it. **Unknown.** What that u16 is; reading it as an assistant version is a
+guess. The transforms in section 8 take only the shape of Systems A to D.
 
 What the body is: entropy about 6.2 bits per byte, 8 % zero bytes, recurring two and three byte
 sequences at regular strides, and embedded parameter values (the bytes for 48.00 V and 10 % appear
@@ -192,8 +209,8 @@ What this toolkit still does not do:
 
 ## 9. What a contributor could safely investigate offline
 
-- The record body: compare the 704 and 1152 byte bodies across the fixtures (they are in every
-  `*_download_ess_*` file); locate the embedded parameters (48.00 V is `c0 12`, 10 % is `0a 00`) and see
+- The record body: compare the 704 and 1152 byte bodies across the fixtures (Systems A to E and G), and the
+  other lengths of Systems F and H (section 2); locate the embedded parameters (48.00 V is `c0 12`, 10 % is `0a 00`) and see
   whether they track the ESS settings shown on the GX.
 - The 72-byte ESS tail and the `0e 00 8e 01 15 00 76 c4 e8 db` sequence.
 - Assistant records on single-unit and three-phase systems: the container, checksum and block layout carry

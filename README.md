@@ -33,8 +33,9 @@ built to do that, together with everything we learned about the file along the w
   * edits settings in place, self-verifies that nothing else changed, and never changes file length,
   * qualifies a file against the values you intended before you upload and after you re-download,
   * mines a library of archived downloads into a dated, per-inverter change log (`mk2vsc history`).
-* A corpus of 92 real device files with a manifest, three synthetic single-unit and three-phase files built
-  from them, and a test suite that checks every documented claim against the corpus (682 tests).
+* A corpus of 129 real configuration files with a manifest (92 from our own four systems, 37 contributed from
+  six others), 18 contributed `.vsc` and `.vms` files, three synthetic single-unit and three-phase files, and a test suite that checks every
+  documented claim against the corpus (994 tests).
 * A written account of the format as we understand it, and of what we do not understand.
 
 ## What this is not
@@ -50,9 +51,9 @@ built to do that, together with everything we learned about the file along the w
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Section grammar and integrity checksum | Proven | Validates on every section of all 92 fixture files (115 counting archive duplicates); edited files accepted by the device on 4 systems |
-| Settings array = VE.Bus setting IDs at +0x59 + 2n | High | Reference IDs reproduce 120 V output, 50.0 A limit, 95 %/98 % SoC, grid-code flag on all 178 blocks of the 89 well-formed fixtures |
-| Field table (192 entries) | Partial | every ID carries VEConfigure's identifier; 94 settings and bits placed on VEConfigure's tabs (`mk2vsc fields --by-tab`); decode confidence 4 CONFIRMED, 68 HIGH, 9 MEDIUM, 12 LOW, 99 UNKNOWN (reserved and grid-code slots) |
+| Section grammar and integrity checksum | Proven | Validates on every section of the 125 well-formed fixture files (and of each part of the refused firmware-update download); edited files accepted by the device on 4 systems |
+| Settings array = VE.Bus setting IDs at +0x59 + 2n | High | Reference IDs reproduce 120 V output, 50.0 A limit, 95 %/98 % SoC on all 178 blocks of Systems A to D; setting 5 lies inside its schema range on all 252 blocks of the 125 well-formed fixtures |
+| Field table (192 entries) | Partial | every ID carries VEConfigure's identifier; 96 settings and bits placed on VEConfigure's tabs (`mk2vsc fields --by-tab`); decode confidence 4 CONFIRMED, 68 HIGH, 10 MEDIUM, 11 LOW, 99 UNKNOWN (reserved and grid-code slots) |
 | Guarded writer (`mk2vsc edit`) | Proven live | Absorption, float and Virtual Switch thresholds written and read back on 4 systems, July to August 2026 |
 | By-serial diff (`mk2vsc diff`) | Proven | Consecutive downloads, including a pair whose blocks swapped position, classify as bookkeeping only |
 | Checker (`mk2vsc check`) | Proven | Reproduces the incident that motivated it (a rollback that reverted a charge-voltage fix) |
@@ -74,7 +75,7 @@ Or from source, with the fixture corpus and tests:
 ```
 git clone https://github.com/kylehart/mk2vsc.git && cd mk2vsc
 python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
-.venv/bin/pytest          # 682 tests against the fixture corpus
+.venv/bin/pytest          # 994 tests against the fixture corpus
 ```
 
 ## Quickstart: one download, one change
@@ -189,7 +190,8 @@ are how we make that safe; docs/CHANGE_CONTROL.md explains each one and the inci
 The `fixtures/` directory holds 92 unique files from 4 split-phase MultiPlus systems (8 inverters,
 firmware 2729560, format version 1.33) collected between June and September 2026, including device
 downloads, GUI exports, files our tools produced, and three deliberately broken files kept as negative
-controls, plus three synthetic files built from those blocks for the single-unit `.rvsc` and the three- and
+controls; 37 downloads and VEConfigure exports from six other systems and 18 `.vsc` and `.vms` files, all
+contributed in mk2vsc-70 (docs/FIXTURES.md); and three synthetic files built from those blocks for the single-unit `.rvsc` and the three- and
 six-unit three-phase shapes (`fixtures/synthetic/`). `fixtures/manifest.json` records each file's hash,
 origin, state and inverters. The tests in `tests/` check structure, checksums, byte-exact round trips, every
 documented field claim, the writer, the diff, the qualifier and the CLI against that corpus. Files we may not
@@ -220,21 +222,25 @@ tool with it.
 * Covered: configuration files of VE.Bus inverter/chargers behind a GX device, single-unit (`.rvsc`) and
   multi-unit (`.rvms`: parallel, split-phase, three-phase), as VRM Remote VEConfigure downloads them and as
   Venus OS 3.60+ writes them to `/data/conf/` for its VE.Bus backup (same file, same GX program). Every
-  Observed claim is tested on our own corpus: one firmware (2729560), one format version (1.33), one
-  product family, two-inverter split-phase pairs. Files from other systems that we may not publish (single
+  Observed claim is tested on the corpus: our own four split-phase pairs (firmware 2729560, format 1.33)
+  and six systems contributed in mk2vsc-70 (two-phase, single-unit, three-phase of three and six units, a
+  Quattro split-phase pair; 230 V and 120 V; format 1.30 and 1.33). Files from other systems that we may not publish (single
   units, a parallel pair, three-phase systems of three and six units; firmware families 19, 20, 26 and 27;
   format versions 1.30 to 1.33; 12 V and 48 V; 120 V and 230 V) parse, validate, align and round-trip with
   the same code; the aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.
   No live upload of an edited single-unit or three-phase file has been made.
-* Not covered: VictronConnect settings files (`.vsc`, any product), VEConfigure's local `.vsc` save,
-  VE.Bus Quick Configure files, and installations configured only over an MK3 cable with no GX. There is no
-  sample and no specification for any of those here.
+* Read only: VEConfigure's local `.vsc` save and VE.Bus System Configurator's `.vms` (`mk2vsc show`,
+  `validate`, `census`; docs/FORMAT.md 6), checked on one 12 V MultiPlus and the System Configurator's demo
+  units. No command edits them.
+* Not covered: VictronConnect settings files (`.vsc`, any product), VE.Bus Quick Configure files, and
+  installations configured only over an MK3 cable with no GX. There is no sample and no specification for
+  any of those here.
 * A file whose `BareSettingInfo` or `BareSettingData` payload is shorter than the layout we read (another
   firmware or tool build) is refused as `SectionTooShort`, naming the section and the byte counts
   (docs/ERRORS.md); every file seen so far carries the 192-record schema.
 * About two thirds of the settings array is unnamed or named with low confidence. docs/FIELDS.md
   lists what each value looks like even where we cannot say what it does.
-* The assistant record bodies, the 4001-byte BareSettingInfo section and parts of the block header
+* The assistant record bodies, the bytes after the schema records in BareSettingInfo and parts of the block header
   are not understood. docs/FORMAT.md keeps an explicit Observed / Inferred / Unknown list.
 * Installing an assistant on a system that never had one has not been done by file. Removal and
   reinstall from the system's own earlier download have (docs/ASSISTANTS.md section 8).

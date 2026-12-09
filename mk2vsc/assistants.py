@@ -5,11 +5,13 @@ The area starts right after setting 191 (+0x1d9 device form, +0x1e3 upload form)
 
     area := u16 length | body[length] | tail
 
-* Bare block (no assistant): length 0, then the 3 trailer bytes ``ff 00 0b`` (free-space counter 2816).
-* GUI-installed ESS: length 704 or 1152 (one per inverter of the pair, by role), then a 72-byte tail.
-  The two bodies differ from each other and are byte-identical across systems except for a single
-  primary/secondary flag byte.  The device pads the body with ``0xff`` runs; the GUI's upload form
-  writes it compact (670 / 1102).
+* Bare block (no assistant): length 0, then the 3 trailer bytes ``ff 00 0b`` (free-space counter 2816; 4096,
+  ``ff 00 10``, on the one Quattro we hold).
+* ESS: one record per block.  On the split-phase pairs of Systems A to D the length is 704 or 1152 (one
+  per inverter, by role), then a 72-byte tail, and the bodies are byte-identical across those systems
+  except for a single primary/secondary flag byte; the GUI's upload form writes them compact (670 / 1102).
+  Other systems carry other lengths and bodies (1088 on a single unit; 1152 + 704 + 704 on one three-phase
+  system; 934, 168 and 53 on another, with an 18-byte tail); docs/ASSISTANTS.md section 2.
 * Container: length 6, body ``a7 fe 00 00 57 01`` (two files from an older tool build).
 * Stub: length 64, the same signature + ``0xff`` filler.  VEConfigure wrote this on both inverters after
   it accepted one of our transplanted files and discarded the payload; its presence in a download is the
@@ -31,7 +33,7 @@ from .units import UnitBlock
 
 CONTAINER_SIG = b"\xa7\xfe\x00\x00\x57\x01"
 STUB_MAGIC = b"\x40\x00" + CONTAINER_SIG     # len 64 + signature, as it appears in the area
-BUDGET = 2816                                # free-space counter + body length on bare/container/stub blocks
+BUDGET = 2816                                # free-space counter + body length on bare/container/stub blocks (MultiPlus; 4096 on the Quattro)
 
 
 def parse_records(area: bytes):
@@ -88,11 +90,14 @@ def parse_assistant_area(u: UnitBlock) -> Dict:
 def grid_code_words(u: UnitBlock) -> Dict:
     """Settings 81, 128, 190 and 191: the grid-code words, with the state the corpus supports.
 
-    state: ``never`` (81 = 0 and all three words 0xffff: no grid code was ever applied), ``set`` (81 = 1;
-    the words are populated and 128/191 follow the inverter's role in the pair), ``residual`` (81 = 0 but at
-    least one word is not 0xffff: a grid code was applied and later removed; the firmware keeps some words).
-    Which loss-of-mains mode a value encodes is documented for a single bench unit (xcellsior FINDINGS 7.4)
-    and is not asserted here.
+    state: ``never`` (81 = 0 and all three words 0xffff: no grid code was ever applied), ``set`` (81 is a grid
+    code; the words are populated), ``residual`` (81 = 0 but at least one word is not 0xffff: a grid code was
+    applied and later removed, or reset to defaults; the firmware keeps some words).
+
+    ``counter`` is the high byte of 128, which VEConfigure advances on every grid-code save; ``words_agree`` is
+    true when 191 carries the same counter and 128's low byte is the grid code, as on every device download and
+    GUI export in the corpus except those of our byte-grafted installs (docs/FIELDS.md 128 to 191). ``lom`` names
+    setting 190's loss-of-mains detection where it is known.
     """
     s81, s128, s190, s191 = (u.setting(i) for i in (81, 128, 190, 191))
     words = f"128={s128:#06x} 190={s190:#06x} 191={s191:#06x}"
@@ -102,10 +107,15 @@ def grid_code_words(u: UnitBlock) -> Dict:
         state, summary = "residual", f"no grid code, words residual ({words})"
     else:
         state, summary = "set", f"grid code {s81} ({words})"
-        if s128 != s191:
-            summary += "; 128 != 191, not seen on any GUI-authored download"
+    agree = s128 != 0xFFFF and (s128 >> 8) == (s191 >> 8) and (s128 & 0xFF) == s81
+    if state == "set" and not agree:
+        summary += "; 128 and 191 disagree (counter or code), seen only on our byte-grafted installs"
     return {"grid_code": s81, "w128": s128, "w190": s190, "w191": s191, "state": state, "summary": summary,
-            "words_agree": s128 == s191}
+            "counter": None if s128 == 0xFFFF else s128 >> 8, "lom": LOM.get(s190), "words_agree": agree}
+
+
+#: Setting 190, the loss-of-mains detection chosen with the grid code (docs/FIELDS.md 190).
+LOM = {0xFFF5: "LOM type B", 0xFFF6: "no LOM detection"}
 
 
 def _sha8(b: bytes) -> str:

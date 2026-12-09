@@ -46,6 +46,13 @@ KNOWN_BAD = {
 }
 
 
+# file -> the RvmsParseError subclass the reader must refuse it with: well-formed files of a shape mk2vsc does not
+# read, kept so that the refusal stays by name (tests/test_sections.py)
+REFUSED = {
+    "system_j/system_j_2026-02-06_download_ess_deviceform_1.rvms": "ConcatenatedConfigurations",
+}
+
+
 SYNTHETIC_DIR = "synthetic"
 HOME_DIRS = ("system_a", "system_b", "system_c", "system_d")
 EXTRA_ENV = "MK2VSC_EXTRA_FIXTURES"
@@ -55,6 +62,12 @@ EXTRA_PREFIX = "extra"
 def all_fixture_paths():
     """Every file under fixtures/ (the repository's own; private fixtures are not included)."""
     return sorted(glob.glob(os.path.join(FIXTURES, "*", "*.rvms")) + glob.glob(os.path.join(FIXTURES, "*", "*.rvsc")))
+
+
+def saved_file_paths():
+    """The VEConfigure settings files (.vsc) and System Configurator files (.vms) under fixtures/: read by mk2vsc.vsc,
+    refused by the .rvms readers, so they are not in the corpus of the format claims (tests/test_vsc.py)."""
+    return sorted(glob.glob(os.path.join(FIXTURES, "*", "*.vsc")) + glob.glob(os.path.join(FIXTURES, "*", "*.vms")))
 
 
 def is_synthetic(p):
@@ -108,9 +121,9 @@ def _extra_key_of():
 
 
 def corpus_paths():
-    """Well-formed device files: every repository fixture except KNOWN_BAD and the synthetic ones, then the
-    private fixtures the reader accepts."""
-    own = [p for p in all_fixture_paths() if rel(p) not in KNOWN_BAD and not is_synthetic(p)]
+    """Well-formed device files: every repository fixture except KNOWN_BAD, REFUSED and the synthetic ones, then
+    the private fixtures the reader accepts."""
+    own = [p for p in all_fixture_paths() if rel(p) not in KNOWN_BAD and rel(p) not in REFUSED and not is_synthetic(p)]
     return own + list(extra_scan()[0].values())
 
 
@@ -217,6 +230,9 @@ def pytest_generate_tests(metafunc):
     if "synthetic_path" in metafunc.fixturenames:
         paths = [p for p in all_fixture_paths() if is_synthetic(p)]
         metafunc.parametrize("synthetic_path", paths, ids=[rel(p) for p in paths])
+    if "refused_path" in metafunc.fixturenames:
+        paths = [p for p in all_fixture_paths() if rel(p) in REFUSED]
+        metafunc.parametrize("refused_path", paths, ids=[rel(p) for p in paths])
     if "bad_path" in metafunc.fixturenames:
         paths = [p for p in all_fixture_paths() if rel(p) in KNOWN_BAD]
         metafunc.parametrize("bad_path", paths, ids=[rel(p) for p in paths])

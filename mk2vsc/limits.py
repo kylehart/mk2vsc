@@ -15,7 +15,10 @@ leaves exactly the mis-commissioned blocks:
 * the setting has a physical unit (V, A, Ah, Hz), so enums, timers and flag words are excluded;
 * our confidence in the decode is CONFIRMED or HIGH;
 * the value sits at the schema minimum or maximum;
-* that limit is *not* the schema default (a default at the limit is the normal state, not a symptom).
+* that limit is *not* the schema default (a default at the limit is the normal state, not a symptom);
+* a current (unit A) is flagged at its minimum only.  A current at its maximum is the unit's full rating, a
+  deliberate choice: System E (mk2vsc-70), a 1600 VA unit whose schema allows a 20 A charge current with
+  default 15, carries 20 A on all 60 of its blocks, and the rule fired on 58 of them before this exclusion.
 
 Heuristic after talas9/rvsc-tools, whose viewer marks charger setpoints "at minimum of allowed range".
 """
@@ -68,6 +71,6 @@ def at_limits(u: UnitBlock, schema: List[SettingInfo]) -> List[LimitHit]:
         raw = u.setting(f.id)
         if raw == r.min and r.default != r.min:
             out.append(LimitHit(f, raw, "minimum", r.default))
-        elif raw == r.max and r.default != r.max:
+        elif raw == r.max and r.default != r.max and f.unit != "A":
             out.append(LimitHit(f, raw, "maximum", r.default))
     return out

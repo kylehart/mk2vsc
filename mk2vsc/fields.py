@@ -6,12 +6,13 @@ block offset +0x59 (device form).  Entry *n* of that array is VE.Bus **setting I
 the community MK2/MK3 protocol work (github.com/xcellsior/ve-bus-programming, "Persistent Settings
 IDs 0-255").  We established the mapping by noticing that the two fields we had confirmed
 independently (absorption at +0x5d, float at +0x5f) sit exactly where setting IDs 2 and 3 land,
-then checking the rest of the array against that reference across the whole corpus (178 blocks in 89 well-formed files):
+then checking the rest of the array against that reference across the 178 blocks of the 89 well-formed files of
+Systems A to D:
 
 * ID 5 reads 120 in every device-form block (our inverters are 120 V units)
 * ID 6 reads 500 = 50.0 A (AC input current limit, /10)
 * ID 65 reads 190 or 196 = 95 % or 98 % (SoC at bulk end, x0.5) exactly as the reference predicts
-* ID 81 (grid-code active) reads 0 in bare blocks and 1 in blocks with a grid code
+* ID 81 (the grid code) reads 0 in bare blocks and 1 in blocks with a grid code (5 and 17 on other systems)
 * ID 73 reads 6300 = the 63.00 V protection threshold that appears in our alarm history
 
 Confidence vocabulary (be honest, and be specific):
@@ -117,14 +118,14 @@ SCH = "device schema (BareSettingInfo = CommandGetSettingInfo records)"
 FLAGS0_BITS = {0: "MultiPhaseSystem", 1: "MultiPhaseLeader", 2: "60 Hz", 3: "Disable wave check (UPS function off)",
                4: "DoNotStopAfter10HrBulk", 5: "AssistEnabled (PowerAssist)", 6: "DisableCharge",
                7: "inverse of bit 3", 8: "DisableAES", 9: "not promoted", 10: "not promoted",
-               11: "EnableReducedFloat (storage mode, per the Victron doc; xcellsior reads the bit as adaptive charge. On every GUI- or device-authored block here bit 11 is set exactly when charge_characteristic = 3, so the corpus cannot separate the two readings)", 12: "not promoted", 13: "Disable ground relay", 14: "Weak AC input",
+               11: "EnableReducedFloat (storage mode): VEConfigure's 'storage mode' sets it (contributed pair 18->19, mk2vsc-70); not the adaptive-charge reading, since it is set with curve 2 and clear with curve 3 in that chain", 12: "not promoted", 13: "Disable ground relay", 14: "Weak AC input",
                15: "Remote overrules AC2"}
 FLAGS1_BITS = {0: "vsonBulkProtection", 1: "vsonTemperaturePreAlarm", 2: "vsonLowBatteryPreAlarm",
                3: "vsonOverloadPreAlarm", 4: "vsonUBatRipplePreAlarm", 5: "vsoffTemperaturePreAlarm",
                6: "vsoffLowBatteryPreAlarm", 7: "vsoffOverloadPreAlarm", 8: "vsoffUBatRipplePreAlarm",
                9: "vsonWhenGeneralFailure", 10: "vsInvert", 11: "Accept wide input frequency",
-               12: "Dynamic current limiter", 13: "Tubular plate traction battery curve",
-               14: "Remote overrules AC1", 15: "Low power shutdown in AES"}
+               12: "Dynamic current limiter", 13: "Tubular plate traction battery curve (VEConfigure's 'use equalization' sets it, contributed pair 19->20)",
+               14: "Remote overrules AC1", 15: "Low power shutdown in AES (VEConfigure's 'AES type: search mode' sets it, contributed pair 00->01)"}
 FLAGS2_BITS = {0: "vs2offWhenAC1Available", 1: "vs2Invert", 2: "vsSetInverterPeriodTime", 3: "vsInverterPeriodTimeOnUBat",
                4: "LithiumBattery", 5: "AllowEnableFeedIn", 6: "AllowIMainsHigherThanMaxRelayCurrent",
                7: "ConfiguredForVEBusBMS", 8: "DisableVSense", 9: "PreferRenewableEnergy"}   # 3-9 from VEConfigure identifiers (talas9/rvsc-tools)
@@ -152,7 +153,8 @@ FIELDS: List[Field] = [
        f"{MK2} 7.3.13.3 flag table (bits 0-15).", "0x81f4 (most), 0x89f4, 0x89b4, 0x817c, 0x81b4", "mk2", bits=FLAGS0_BITS),
     _f(1, "flags1", "Flags1", 1, "bitmask", HIGH,
        "Bit register: Virtual Switch relay-mode alarm conditions (bits 0-10) and general options (bits 11-15).",
-       f"{MK2} flag table (bits 16-31).", "0x4dfe on every device-form block", "mk2", bits=FLAGS1_BITS),
+       f"{MK2} flag table (bits 16-31).", "0x4dfe on Systems A to D, F and G; 0x5dfe on H and I; 0xcdfe on E's downloads, four other values along E's "
+       "toggle chain", "mk2", bits=FLAGS1_BITS),
     _f(2, "absorption_V", "UBatAbsorption", 100, "V", CONFIRMED,
        "Charger absorption voltage. With a CAN-bus BMS and DVCC active the BMS charge-voltage limit overrides it.",
        f"Written by us on four systems via Remote VEConfigure and read back; {MK2}: UBatAbsorption; schema 48.00 to 64.00 V.",
@@ -232,7 +234,7 @@ FIELDS: List[Field] = [
     _f(48, "assist_current_boost_factor", "Assist current boost factor", 16, "", HIGH,
        "PowerAssist boost factor: raw / 16 (32 = 2.0; schema 0.25 to 3.5).", f"{MK2}; {SCH}: scale -16.", "32", "mk2"),
     _f(49, "ac2_input_limit_A", "IMainsLimit (AC2)", 10, "A", HIGH, "AC input 2 current limit (Quattro).",
-       f"{MK2}; schema unused on this MultiPlus.", "0", "mk2"),
+       f"{MK2}; in the corpus, set only on the System I Quattro.", "130 on System I, 0 on every other block", "mk2"),
     _f(50, "aes_low_current_limit_A", "Low current limit for switching to AES", 100, "A", HIGH,
        "AC load current below which the inverter enters AES (search/low-power mode). VEConfigure shows watts; the conversion from the stored amps is not established here.", f"{MK2}; schema /100, 0.21 to 2.55 A, default 0.60.", "60", "mk2"),
     _f(51, "aes_current_hysteresis_A", "Hysteresis on AES current limit", 100, "A", HIGH,
@@ -296,9 +298,13 @@ FIELDS: List[Field] = [
     _f(79, "relative_phase_info", "RelativePhaseInfo", 1, "", LOW, "", f"{RT}; schema unused here.", "0", "rtti"),
     _f(80, "my_short_id", "MyShortID", 1, "", LOW, "", f"{RT}; schema unused here.", "0", "rtti"),
     _f(81, "grid_code", "GridCode", 1, "enum", HIGH,
-       "Country / grid code standard: 0 = none; a non-zero index selects a grid code, set with the dealer password in VEConfigure. Schema 0 to 32.",
-       f"{RT}: GridCode; 0 on every bare block, 1 on every GUI-authored ESS block.", "0, 1", "rtti + ours"),
-    _f(82, "permanent_flags0", "PermanentFlags0", 1, "bitmask", LOW, "Permanent flags; bit 0 = ShortCircuitIsFatal (VEConfigure identifier). 0 here.", f"{RT}; schema unused here.", "0", "rtti", bits={0: "ShortCircuitIsFatal"}),
+       "Grid code: the number of the country / grid code standard, set with the dealer password in VEConfigure. 0 = none, "
+       "1 = Other (not compliant to any standard), 5 = Germany VDE-AR-N 4105:2018-11 with internal NS protection, "
+       "17 = Europe EN 50549-1:2019 (5 and 17 as selected in VEConfigure by the contributor of the mk2vsc-70 files). "
+       "The number is not the option's position in VEConfigure's list (mk2vsc.ui.GRID_CODE_LIST). Schema 0 to 32.",
+       f"{RT}: GridCode; contributed fixture pairs (System E 08->09, 23->24, 25->30; System F download -> 40); "
+       "0 or 1 on every block of Systems A to D.", "0, 1, 5, 17", "rtti + contributed"),
+    _f(82, "permanent_flags0", "PermanentFlags0", 1, "bitmask", MEDIUM, "Permanent flags; bit 0 = ShortCircuitIsFatal (VEConfigure identifier), VEConfigure's 'do not restart after short-circuit': clearing that box clears the bit (contributed pair 04->05, mk2vsc-70). 0 on Systems A to D.", f"{RT}; contributed VEConfigure pair.", "0, 1", "rtti + contributed", bits={0: "ShortCircuitIsFatal"}),
     _f(83, "soc_stop_invert_pct", "SOCStopInvert", 2, "%", MEDIUM, "SoC at which inverting stops ('shut-down on SOC'); schema unused on this model.", f"{RT}.", "0", "rtti"),
     _f(84, "soc_start_invert_pct", "SOCStartInvert", 2, "%", MEDIUM, "SoC at which inverting restarts; schema unused on this model.", f"{RT}.", "0", "rtti"),
     _f(85, "info_id0", "InfoID0", 1, "", LOW, "Schema: scale 50, offset 1069, default 3000, min 2400; 65535 here.", f"{RT}; {SCH}.", "65535", "rtti + schema"),
@@ -307,26 +313,36 @@ FIELDS: List[Field] = [
     _f(88, "ubat_dont_charge_V", "UBatDontCharge", 100, "V", HIGH, "Battery voltage below which the charger does not charge (52.00 V here; VEConfigure shows it as the sustain voltage).", f"{RT}; {SCH}: 48.00 to 64.00 V; {XC} calls it the solar & wind priority voltage.", "5200", "rtti + schema"),
     _f(89, "current_sensor_factor", "CurrentSensorFactor", 1, "", LOW, "", f"{RT}; schema unused here.", "0", "rtti"),
     _f(128, "grid_settings_valid_checker_a", "GridSettingsValidCheckerA", 1, "", MEDIUM,
-       "Grid-code word A. 0xffff on blocks that never had a grid code. On every GUI-authored ESS download it equals setting 191 on "
-       "the same inverter: low byte 1, high byte 0 to 3 (0x0001, 0x0101, 0x0201, 0x0301); the two inverters of a pair may differ "
-       "(System C: 1 and 0x0101; System D: 0x0201 and 0x0301) or match (System B: 1 and 1; System A: 0x0101 and 0x0101). On a single bench unit xcellsior reads 1 with LOM type B and 257 with no LOM detection. "
-       "0 or 0xffff on bare blocks after a grid code was removed. Byte-grafted files (never started) show 128 != 191. "
+       "Grid-code word A. 0xffff on blocks that never had a grid code. Low byte: the grid code (setting 81). High byte: rises by "
+       "one on every grid-code save in VEConfigure, a loss-of-mains-only change included (the contributed chain counts 0 to 5; "
+       "Inferred: a change counter); it equals 191's high byte on every block with a grid code set, in every device download and GUI export except the "
+       "downloads of our byte-grafted installs (Systems A and D, 2026-08-13/14). Units of one system may carry different counts (System C: "
+       "0 and 1; System D: 2 and 3; System G: 0, 2 and 0). xcellsior's bench unit read 1 with LOM type B and 257 with no LOM "
+       "detection: the counter, which a LOM change advances; the LOM mode itself is setting 190. "
+       "0 or 0xffff on bare blocks after a grid code was removed; 0x0500 after a VEConfigure reset to defaults. "
        "Named GridSettingsValidCheckerA by VEConfigure (Inferred: the firmware's validity check on the grid-code block, with 191). "
        "Refused by set_settings with no override (GRID_CODE_LOCKED).",
-       f"{RT}; xcellsior FINDINGS 7.4; corpus.", "65535, 1, 257, 65281, 0", "rtti + xcellsior + ours"),
+       f"{RT}; xcellsior FINDINGS 7.4; corpus, contributed toggle chain (mk2vsc-70).",
+       "65535, 1, 257, 513, 769, 65281, 0, 17, 273, 785, 1041, 1280, 5, 261, 517", "rtti + xcellsior + ours + contributed"),
     _f(190, "general_grid_settings_int", "GeneralGridSettingsInt", 1, "", MEDIUM,
-       "Grid-code word B, firmware-managed (wire writes are silently dropped per xcellsior). 0xffff on blocks that never had a grid "
-       "code; 0xfff5 on every grid-coded block here, including the 0x0101 ones (the bench reads 0xfff6 for those); 0xfff5 or 0xffff "
-       "on bare blocks after a grid code was removed.",
-       f"{RT}; xcellsior FINDINGS 7.4/9 (0xfff5 / 0xfff6); corpus.", "65535, 65525", "rtti + xcellsior + ours"),
+       "Grid-code word B, firmware-managed (wire writes are silently dropped per xcellsior): the loss-of-mains detection chosen "
+       "with the grid code. 0xffff on blocks that never had a grid code; 0xfff5 = LOM type B (every grid-coded block of Systems A "
+       "to D); 0xfff6 = no LOM detection (set and cleared by the contributor's 'LOM off' / 'LOM B' saves, mk2vsc-70); 0xfff5 or "
+       "0xffff on bare blocks after a grid code was removed.",
+       f"{RT}; xcellsior FINDINGS 7.4/9 (0xfff5 / 0xfff6); corpus; contributed toggle chain (mk2vsc-70).", "65535, 65525, 65526",
+       "rtti + xcellsior + ours + contributed"),
     _f(191, "grid_settings_valid_checker_b", "GridSettingsValidCheckerB", 1, "", MEDIUM,
-       "Grid-code word C. 0xffff on blocks that never had a grid code; equals setting 128 on every GUI-authored ESS download (low byte 1, "
-       "high byte 0 to 3, per inverter; see 128); 0 or 0xff00 on bare blocks after a grid code was removed. "
+       "Grid-code word C. 0xffff on blocks that never had a grid code. High byte: the same counter as 128's (see 128). Low byte: "
+       "the grid code for codes 0, 1 and 5 and 18 for code 17 (Inferred: a check value, not a copy). So 128 == 191 for codes "
+       "0, 1 and 5 and 191 = 128 + 1 for 17. 0 or 0xff00 on bare blocks after a grid code was removed. "
        "Refused by set_settings with no override (GRID_CODE_LOCKED; docs/SAFETY.md, docs/HISTORY.md 2026-09-04).",
-       f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus.", "65535, 1, 257, 0, 65280", "rtti + xcellsior + ours"),
+       f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus; contributed toggle chain (mk2vsc-70).",
+       "65535, 1, 257, 513, 769, 65281, 0, 65280, 18, 274, 786, 1042, 1280, 5, 261, 517", "rtti + xcellsior + ours + contributed"),
 ]
 FIELDS += [_f(n, f"not_defined_yet_{127 - n}", EPROM_NAMES[n], 1, "", UNKNOWN, "Reserved slot; 0 on every block.", RT, "0", "rtti") for n in range(90, 128)]
-FIELDS += [_f(n, f"grid_settings_int{n - 129}", EPROM_NAMES[n], 1, "", UNKNOWN, "Grid-code settings block, written by the grid-code step in VEConfigure; 0xffff on bare blocks.", RT, "65535", "rtti") for n in range(129, 190)]
+FIELDS += [_f(n, f"grid_settings_int{n - 129}", EPROM_NAMES[n], 1, "", UNKNOWN, "Grid-code parameter block, written by the grid-code step in VEConfigure: 0xffff when setting 81 is 0 or 1 (none, Other); "
+               "filled when a named standard is selected (38 of the 61 words for grid code 17, 15 for 5), with the same values on "
+               "every block carrying that code.", f"{RT}; contributed fixtures (mk2vsc-70).", "65535; others per grid code", "rtti + contributed") for n in range(129, 190)]
 FIELDS.sort(key=lambda f: f.id)
 
 BY_ID: Dict[int, Field] = {f.id: f for f in FIELDS}

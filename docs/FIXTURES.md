@@ -1,16 +1,28 @@
 ---
 title: "The fixture corpus"
-description: "92 real .rvms files from four systems, what each is, the negative controls, and the three synthetic single-unit and three-phase files."
+description: "129 real .rvms and .rvsc files from ten systems (92 from our own four, 37 contributed in mk2vsc-70), 18 contributed .vsc and .vms files, what each is, the negative controls, and the three synthetic single-unit and three-phase files."
 ---
 
 # The fixture corpus
 
-`fixtures/` holds every distinct `.rvms` file we collected while operating four inverter systems
-between June and September 2026: 92 unique files (duplicates by SHA-256 were dropped), plus three synthetic
-files built from them (below). Every corpus test in `tests/` runs against the 92 device files, and
-`fixtures/manifest.json` records what each one is.
+`fixtures/` holds 129 real configuration files, plus three synthetic files built from them (below):
+
+* 92 `.rvms` files: every distinct file we collected while operating four inverter systems between June and
+  September 2026 (duplicates by SHA-256 were dropped);
+* 37 `.rvms` and `.rvsc` files a contributor attached publicly to mk2vsc-70 in December 2026, from six other
+  systems.
+
+Every corpus test in `tests/` runs against the real files except the malformed and refused ones listed under
+"Negative controls", and `fixtures/manifest.json` records what each one is.
+
+It also holds 18 files that are not VRM downloads, attached to mk2vsc-70 by the same contributor: twelve
+VEConfigure settings files (`.vsc`) and six VE.Bus System Configurator files (`.vms`), as Systems K and L (below).
+The download readers refuse them, and `mk2vsc/vsc.py` reads them, read-only; tests/test_vsc.py runs on them and
+the corpus tests do not.
 
 ## Where the files come from
+
+### Systems A to D: our own
 
 Four two-inverter, split-phase MultiPlus systems, each with its own battery. They are referred to
 as System A to D throughout this repository; the letters are public aliases, not the systems' names.
@@ -25,9 +37,37 @@ every other byte is as downloaded. The two deliberately broken negatives keep th
 | System C | HQ0000C0001, HQ0000C0002 |
 | System D | HQ0000D0001, HQ0000D0002 |
 
-All eight inverters run firmware 2729560 (shown as "v560" in VRM) and every file carries format
-version 1.33 in its `Mk2vscInfo` section. That is the whole range of hardware and software the corpus
-covers; see CONTRIBUTING.md for what we would like to add.
+All eight inverters run firmware 2729560 (shown as "v560" in VRM) and every file from them carries format
+version 1.33 in its `Mk2vscInfo` section. Tests that state a fact about these four systems rather than about
+the format use the `home_files` fixture.
+
+### Systems E to J: contributed in mk2vsc-70
+
+The contributor replaced each serial with `HQ00ANONnnn` (same length; one unit keeps its number across files)
+and recomputed the section checksums; nothing else was changed, and the files here are byte for byte the
+public attachments. We did not rename the serials again. The manifest's `contributed` key gives each file's
+original path in the attachment. What each system is comes from the contributor's description and is not
+something the bytes alone establish; the firmware, format version and block shape are read from the files.
+
+| system | inverters | what the files show | firmware | format |
+|---|---|---|---|---|
+| System E | HQ00ANON001, HQ00ANON002 | two MultiPlus units, 230 V: two device downloads (two-phase at 240° and at 120°), and 28 VEConfigure exports of a chain that changes one option per file on the L1 unit | 2673556 | 1.33 |
+| System F | HQ00ANON003 | one MultiPlus-II with ESS, as `.rvsc`: a device download and two VEConfigure exports (grid code VDE-AR-N 4105, then the external current sensor turned on) | 2601560 | 1.33 |
+| System G | HQ00ANON010 to 012 | three-phase, one unit per phase, ESS; the units' grid-code counters differ; a second `BareSettingInfo` after the first block | 2623570 (first schema 2698570) | 1.33 |
+| System H | HQ00ANON004 to 009 | three-phase, two units per phase, ESS | 2627560 | 1.33 |
+| System I | HQ00ANON013, HQ00ANON014 | Quattro, split-phase, the shorter block header (docs/FORMAT.md 3.1) | 2053459 | 1.30 |
+| System J | HQ00ANON015 | one unit; a VRM download made during a firmware update: two configurations in one file, refused by the reader (below) | 2671508, then 2671556 (each part's schema) | 1.32 |
+
+### Systems K and L: `.vsc` and `.vms` files, contributed in mk2vsc-70
+
+These files carry no serial. They are byte for byte the public attachments, renamed with the system's prefix; the
+manifest's `contributed` key gives each one's original path. The contributor attached 19; one `.vsc` was
+byte-identical to another and is kept once (its manifest entry says which).
+
+| system | files | what they are | firmware | format |
+|---|---|---|---|---|
+| System K | 3 `.vsc` | one MultiPlus 12/800 saved by VEConfigure (`saved_by_veconfigure`), and two copies the contributor edited by hand to see which copy of the settings VEConfigure loads: `test_a` (setting 4 in the settings array) and `test_b` (key 4 in the `DatafileSection`, check byte not updated; docs/FORMAT.md 6.1) | 2661556 | 1.33 |
+| System L | 6 `.vms`, 9 `.vsc` | VE.Bus System Configurator with demo units: split-phase sets in fixed, floating and floating-with-return mode, an unlinked split-phase `.vms`, and three-phase sets in fixed and floating mode, each `.vms` with the `.vsc` of its units | 0 (demo units) | 1.12 |
 
 ## Classification
 
@@ -37,8 +77,9 @@ found:
 **origin**
 
 * `download`: a device download through VRM Remote VEConfigure. This is what the device holds.
-* `gui-export`: a file written by VEConfigure / VE.Bus System Configurator for upload. These are the
-  installer's GUI exports and are the only files in the corpus authored by Victron's own tool.
+* `gui-export`: a file written by VEConfigure / VE.Bus System Configurator for upload. On System C these
+  are the installer's GUI exports; on Systems E and F, the contributor's. They are the only files in the
+  corpus authored by Victron's own tool.
 * `prepared`: a file our tools produced. Some were uploaded (and the corresponding download follows
   them in the manifest), some were never uploaded, and a few are known-defective early attempts
   kept precisely because they were rejected.
@@ -83,6 +124,14 @@ assert that they fail, and how:
 | system_c/system_c_2026-07-20_prepared_ess_deviceform_1.rvms | the last section's pointer lands inside the file | rejected by the device as mk2vsc-49; the pointer must equal the file length |
 
 Keep them. A parser that accepts these is wrong.
+
+One file is well formed but is not one configuration, and is listed in `REFUSED` in `tests/conftest.py`. The
+tests assert that the reader refuses it by name, and that each of its parts, cut at its own header, parses and
+validates on its own:
+
+| file | shape | refused as |
+|---|---|---|
+| system_j/system_j_2026-02-06_download_ess_deviceform_1.rvms | two complete configurations one after the other, each with its own magic header; a VRM download made during a firmware update | `ConcatenatedConfigurations` (docs/ERRORS.md) |
 
 ## Synthetic files
 
@@ -232,3 +281,58 @@ fixture and paste the output here.
 | system_d/system_d_2026-09-04_download_ess_deviceform_1.rvms | 7049 | ess | deviceform | download | HQ0000D0002 (1705, e4), HQ0000D0001 (1255, e5) |
 | system_d/system_d_2026-09-04_download_ess_deviceform_2.rvms | 7049 | ess | deviceform | download | HQ0000D0001 (1257, e5), HQ0000D0002 (1703, e4) |
 | system_d/system_d_2026-09-04_prepared_bare_uploadform_1.rvms | 5079 | bare | uploadform | prepared | HQ0000D0002 (496, f4), HQ0000D0001 (494, f5) |
+| system_e/system_e_2026-08-14_download_ess_deviceform_1.rvms | 7018 | ess | deviceform | download | HQ00ANON001 (1257, e5), HQ00ANON002 (1703, e4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_1.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_10.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_11.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_12.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_13.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_14.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_15.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_16.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_17.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_18.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_19.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_2.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_20.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_21.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_22.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_23.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_24.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_25.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_26.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_27.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_28.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_3.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_4.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_5.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_6.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_7.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_8.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-08-14_gui-export_bare_uploadform_9.rvms | 5050 | bare | uploadform | gui-export | HQ00ANON001 (494, f5), HQ00ANON002 (498, f4) |
+| system_e/system_e_2026-11-17_download_ess_deviceform_1.rvms | 7018 | ess | deviceform | download | HQ00ANON001 (1257, e5), HQ00ANON002 (1703, e4) |
+| system_f/system_f_2026-11-17_download_ess_deviceform_1.rvsc | 5728 | ess | deviceform | download | HQ00ANON003 (1639, e0) |
+| system_f/system_f_2026-11-17_gui-export_ess_uploadform_1.rvsc | 5678 | ess | uploadform | gui-export | HQ00ANON003 (1589, e0) |
+| system_f/system_f_2026-11-17_gui-export_ess_uploadform_2.rvsc | 5678 | ess | uploadform | gui-export | HQ00ANON003 (1589, e0) |
+| system_g/system_g_2026-11-18_download_ess_deviceform_1.rvms | 12332 | ess | deviceform | download | HQ00ANON011 (1705, e8), HQ00ANON010 (1257, e9), HQ00ANON012 (1255, ea) |
+| system_h/system_h_2026-07-11_download_ess_deviceform_1.rvms | 8510 | ess | deviceform | download | HQ00ANON006 (667, ea), HQ00ANON007 (552, ea), HQ00ANON005 (1433, e8), HQ00ANON004 (552, e8), HQ00ANON008 (667, e9), HQ00ANON009 (550, e9) |
+| system_i/system_i_2026-11-15_download_bare_deviceform_1.rvms | 3259 | bare | deviceform | download | HQ00ANON013 (482, 55), HQ00ANON014 (480, 54) |
+| system_j/system_j_2026-02-06_download_ess_deviceform_1.rvms | 10076 | ess | deviceform | download | HQ00ANON015 (1639, e0), HQ00ANON015 (546, e0) |
+| system_k/system_k_saved_by_veconfigure.vsc | 5954 |  | vsc | veconfigure-save | no serial; one unit |
+| system_k/system_k_test_a_settings_array_25A.vsc | 5954 |  | vsc | experiment | no serial; one unit |
+| system_k/system_k_test_b_datafilesection_20A.vsc | 5954 |  | vsc | experiment | no serial; one unit |
+| system_l/system_l_3phase_fixed.vms | 206 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_3phase_fixed_unit1.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_fixed_unit2.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_fixed_unit3.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_floating.vms | 206 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_3phase_floating_unit2.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_3phase_floating_unit3.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_fixed.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_floating.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_floating_with_return.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_unconfigured.vms | 152 |  | vms | system-configurator | no serial; the system's layout, no settings |
+| system_l/system_l_split_unit1_l1.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_unit2_fixed.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_unit2_floating.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |
+| system_l/system_l_split_unit2_floating_with_return.vsc | 6078 |  | vsc | system-configurator | no serial; one unit |

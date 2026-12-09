@@ -58,4 +58,7 @@ def test_without_the_variable_the_corpus_is_the_repository(monkeypatch):
     assert conftest.extra_scan() == ({}, {})
     keys = [conftest.rel(p) for p in conftest.corpus_paths()]
     assert keys and not any(k.startswith("extra/") for k in keys)
-    assert [conftest.rel(p) for p in conftest.home_paths()] == keys, "today every corpus file is Systems A to D"
+    home = [conftest.rel(p) for p in conftest.home_paths()]
+    assert home and set(home) < set(keys)
+    assert all(k.split("/")[0] in conftest.HOME_DIRS for k in home)
+    assert all(k in home for k in keys if k.split("/")[0] in conftest.HOME_DIRS)

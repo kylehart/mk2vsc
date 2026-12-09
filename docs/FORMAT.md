@@ -13,9 +13,11 @@ one of three labels:
 * **Inferred**: the narrowest reading of the observations that we have not verified independently.
 * **Unknown**: bytes we can locate but cannot explain.
 
-The corpus behind every Observed claim: 92 unique device files (`fixtures/`, see `docs/FIXTURES.md`), 8
-inverters (MultiPlus-II class, 48 V battery, 120 V output) in 4 two-inverter split-phase systems, a single
-firmware version (2729560, shown as "v560" in VRM), a single format version ("1.33"). Three synthetic files
+The corpus behind every Observed claim: 129 device files from ten systems (`fixtures/`, see `docs/FIXTURES.md`).
+92 are from our own four two-inverter split-phase systems (MultiPlus-II class, 48 V battery, 120 V output,
+firmware 2729560, shown as "v560" in VRM, format "1.33"). 37 were contributed in mk2vsc-70 from six others:
+two-phase, single-unit, three-phase of three and six units, and a Quattro split-phase pair, 230 V and 120 V,
+format "1.30" and "1.33". §6 rests on 18 further contributed files that are not downloads. Three synthetic files
 built from those blocks (`fixtures/synthetic/`) exercise the single-unit and three-phase shapes. Files from
 other systems that we may not publish (single-unit, parallel, three-phase; four firmware families; format
 versions 1.30 to 1.33) were run through `tools/validate_dir.py`; where a statement below rests on them it says
@@ -48,17 +50,17 @@ In every corpus file the sections appear in this order:
 
 | Section | Payload | Count |
 |---|---|---|
-| `Mk2vscInfo` | 10 bytes: `u32 1`, `u16 4`, `"1.33"` | 1 |
-| `BareSettingInfo` | 4001 bytes, byte-identical across all 88 files: the settings schema (scale, offset, default, min, max per setting) | 1 |
-| `BareSettingData` | one inverter's configuration | one per inverter (2 in every corpus file; 1, 3 and 6 in the synthetic files; 1 to 6 on the files run through `tools/validate_dir.py`) |
+| `Mk2vscInfo` | 10 bytes: `u32 1`, `u16 4`, `"1.33"` (`"1.30"` on System I) | 1 |
+| `BareSettingInfo` | the settings schema (scale, offset, default, min, max per setting); byte-identical in every file of one firmware | 1 (2 in one System G download, below) |
+| `BareSettingData` | one inverter's configuration | one per inverter (2 on Systems A to E and I, 1 on System F, 3 on G, 6 on H; 1, 3 and 6 in the synthetic files) |
 
-**Observed** on one file outside the corpus, a VRM download made during a firmware update and attached to
-mk2vsc-70: two complete configurations one after the other, each with its own magic header, `Mk2vscInfo`,
+**Observed** on System J, a VRM download made during a firmware update and attached to mk2vsc-70, which the
+tests keep as a file the readers must refuse: two complete configurations one after the other, each with its own magic header, `Mk2vscInfo`,
 `BareSettingInfo` and `BareSettingData`, and with section pointers counted from the start of its own part (cut at
 the second header, both parts parse and every checksum holds). mk2vsc refuses such a file as
 `ConcatenatedConfigurations` (docs/ERRORS.md), naming where each configuration starts.
 
-**Observed** on one file outside the corpus, a three-unit download attached to mk2vsc-70: a second
+**Observed** on one download of System G, a three-unit system (mk2vsc-70): a second
 `BareSettingInfo` after the first block (`Mk2vscInfo, BareSettingInfo, BareSettingData, BareSettingInfo,
 BareSettingData, BareSettingData`), from firmware 2623570 where the first is from 2698570. The 192 records of the
 two are identical. **Unknown:** which blocks each one describes; neither firmware word in the blocks maps them
@@ -113,14 +115,15 @@ this field; see `docs/ERRORS.md` and `docs/ASSISTANTS.md`.
 
 ## 2. `Mk2vscInfo` and `BareSettingInfo`
 
-**Observed.** `Mk2vscInfo`'s payload is `u32 1`, `u16 4`, `"1.33"` in every corpus file, including those
-written by two different VEConfigure/System Configurator builds. It is the version of the GX-side `mk2vsc`
+**Observed.** `Mk2vscInfo`'s payload is `u32 1`, `u16 4`, `"1.33"` in every corpus file but System I's, which
+carries `"1.30"`, including files written by two different VEConfigure/System Configurator builds. It is the version of the GX-side `mk2vsc`
 program (see "Names" above). **Observed** on files outside the corpus (10 files, `tools/validate_dir.py`): the
 string is `"1.3"`, `"1.30"`, `"1.32"` or `"1.33"`, and the `u16` before it is its length; the container and
 the block layout are the same under all four.
 
-**Observed.** `BareSettingInfo`'s 4001-byte payload is byte-identical in every file. It is the settings
-schema for this firmware, the same record Victron's MK2 protocol returns for `CommandGetSettingInfo`
+**Observed.** `BareSettingInfo`'s payload is byte-identical in every file of one firmware (4001 bytes on Systems A
+to D, firmware 2729560; 3970 on System E, 2209 on System I); files of other firmwares carry their own. It is the settings
+schema for the firmware, the same record Victron's MK2 protocol returns for `CommandGetSettingInfo`
 (document 'Interfacing with VE.Bus products, MK2 Protocol 3.14', section 7.3.8): an 11-byte header (`04 00 00 00` | u32 firmware 2729560 | `02 80 07`), then 192
 records of 10 bytes, one per setting ID:
 
@@ -130,8 +133,8 @@ value   = (raw + offset) / |scale|   when scale < 0      (divisor: -100 for cent
 value   = (raw + offset) * scale     when scale > 0      (unit: 15-minute, 60-minute, 360-minute steps)
 ```
 
-**Observed** outside the corpus: the records differ by firmware. On the 230 V downloads attached to mk2vsc-70
-setting 46 has offset +200 where the corpus has +100, and ranges follow the unit's voltage; mk2vsc decodes each
+**Observed:** the records differ by firmware. On the 230 V units of Systems E to H setting 46 has offset +200
+where the 120 V units of Systems A to D and I have +100 (tests/test_schema.py), and ranges follow the unit's voltage; mk2vsc decodes each
 file with its own offsets (docs/FIELDS.md, "The device's own schema"; mk2vsc-71).
 
 Setting 2 (absorption) reads scale -100, default 5760, min 4800, max 6400. 189 of the 190 bounded settings (0 to 189) in the
@@ -177,12 +180,12 @@ The same System A file, first unit block:
 | +0x4f | u32 | Unix timestamp stamped when the file was generated (each download of unchanged content carries a new value; the GUI stamps its export). Not an acceptance gate: the device accepted older-stamped files with current content | Observed |
 | +0x53 | u32 | zero | Observed |
 | +0x57 | u16 | `0x0180` in every block | Observed; Inferred: the settings array's length in bytes (384 = 192 x 2) |
-| +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code, `f5 ff 01 00` or `f5 ff 01 01` with one) | Observed |
+| +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code; once one is set, 190 is the loss-of-mains detection and 191 carries the code and a save count, docs/FIELDS.md) | Observed |
 | +0x1d9 | var | assistant area (§5) | Observed |
 | last 4 | u32 | section checksum (§1.1) | Observed |
 
-**Observed.** Slot bytes on the corpus: in every file the two blocks differ, one being (`00`,`00`) and the
-other (`86`,`01`).
+**Observed.** Slot bytes on Systems A to D: in every file but our early prepared grafts the two blocks differ,
+one being (`00`,`00`) and the other (`86`,`01`). The other systems are tabulated in §3.1.1.
 
 **The layout check.** mk2vsc reads a block only when four header facts hold: the word at +0x13 is 3; an
 11-character serial starting `HQ` sits at +0x3a after its length at +0x38; +0x45 holds ten zero bytes (device
@@ -194,8 +197,8 @@ bytes shorter and carried header word 2 (mk2vsc-70) read as upload form, because
 test looked, and every reader returned settings from twelve bytes too far on (+0x63 instead of +0x57) while all
 checksums held.
 
-**The shorter header.** **Observed** on one file outside the corpus, a format 1.30 download from a pair of
-Quattros attached to mk2vsc-70: header word 3, and two bytes fewer than the corpus header between the firmware
+**The shorter header.** **Observed** on System I, a format 1.30 download from a pair of Quattros attached to
+mk2vsc-70: header word 3, and two bytes fewer than the corpus header between the firmware
 words and the unit-count field. Against the corpus header the u16 at +0x2c (`fa 1b` in the dump above) is absent,
 so every field from the phase byte on sits two bytes earlier:
 
@@ -208,7 +211,8 @@ so every field from the phase byte on sits two bytes earlier:
 | `0x0180`, settings array | +0x57, +0x59 | +0x55, +0x57 |
 
 On both blocks of that file the settings array at +0x57 scores 136 of 136 scorable settings inside the file's own
-schema ranges, and no other offset from +0x53 to +0x63 scores above 110 (`mk2vsc/align.py`); the decoded values fit
+schema ranges, and no other offset from +0x53 to +0x63 scores above 110 (`mk2vsc/align.py`,
+tests/test_short_header.py); the decoded values fit
 the system the contributor describes (120 V output, 60 Hz, an AC input 2 limit). mk2vsc finds the header by where
 the serial sits (`UnitBlock.header_shift`), not by the version string, because other files of format 1.30 carry
 the corpus header (docs/QA.md). **Unknown:** what the two absent bytes hold, and the upload form with this header,
@@ -229,6 +233,7 @@ table is in docs/QA.md):
 | six units, two per phase | `00` / `04` / `08`, each twice | `00`..`05`; +0x35 = 4 × (+0x37 mod 3) | `e8` / `e9` / `ea` | 1 (6) |
 | two units, split phase (corpus) | `00` / `86` | `00` / `01` | `f4` / `f5`, `e4` / `e5` | 89 (178) |
 
+
 On every one of those 198 blocks the flag's high nibble is `e` on a block that carries assistant records and
 `f` on a bare one (`UnitBlock.has_assistant_flag`). The converse does not hold: our own corpus holds `e` blocks
 whose area is a failed-install stub, an empty container or empty, and two 2026-06 downloads with a 6-byte
@@ -236,8 +241,37 @@ container behind an `f` nibble, so the nibble says the block is configured for a
 are present (`tests/test_topologies.py`). On the 12 three-phase blocks the flag's low nibble is `8 + +0x35 / 4`. **Inferred.** +0x35 encodes the phase the unit serves (`00` L1, `04` L2, `08` L3; `86`
 the 180-degree leg of a split-phase pair) and +0x37 is the unit's index in the system; `mk2vsc census` and
 `show` print them as `phase L2, unit 1`. The `00`/`03` index pair on the parallel file is one observation and
-is not explained. **Unknown.** What the flag's low nibble encodes on a single unit and on a parallel pair
-(`0` on all 8 such blocks), and whether `86` is the only split-phase value.
+is not explained.
+
+**Observed** in the corpus on the files contributed in mk2vsc-70 (`tests/test_claims.py`):
+
+| system | topology | +0x35 | +0x37 | flag +0x36 |
+|---|---|---|---|---|
+| E | two units, two-phase, 230 V | `00` / `04` (120°) or `00` / `08` (240°) | `00` / `01` | `f4` / `f5`, `e4` / `e5` |
+| F | single unit | `00` | `00` | `e0` |
+| G | three units, one per phase | `00` / `04` / `08` | `00` / `01` / `02` | `e8` / `e9` / `ea` |
+| H | six units, two per phase | `00` / `04` / `08`, each twice | `00`..`05`; +0x35 = 4 × (+0x37 mod 3) | `e8` / `e9` / `ea` |
+| I | two units, split phase, Quattro, format 1.30 | `00` / `c6` | `00` / `01` | `54` / `55` |
+
+**Observed.** On every device download and GUI export in the corpus (the files of Systems A to I) the flag's low
+nibble is `(phases − 1) << 2 | m`, where `phases` is the number of distinct phase bytes in the file and `m` is the
+unit index of the master of the block's phase, the lowest +0x37 among the blocks that share its +0x35. So `0`
+on a single unit, `4`/`5` on a two-phase or split-phase pair, `8`/`9`/`a` on three-phase systems, and on System
+H's six units the second unit on each phase carries its master's number. This reading is O1LER's (mk2vsc-70);
+it also gives the `0` seen on the single units and the parallel pair outside the corpus. The 240° file shows the
+number is the phase master's, not the L-phase: its L3 unit carries `5`. Our prepared files are excluded: some
+known-defective early grafts put both blocks in slot (`00`, 0).
+
+**Observed.** The high nibble is `e` or `f` on every format 1.33 block and `5` on both blocks of the format 1.30
+file (System I, bare). **Unknown.** What `5` means and what a 1.30 block with an assistant carries.
+
+**Observed.** `86` is not the only split-phase value: the System I Quattro's second unit carries `c6`.
+**Inferred** (O1LER, mk2vsc-70). The phase byte's low nibble is the unit's angle in 30° steps (`0` L1, `4` 120°, `6`
+180°, `8` 240°) and bits 6 and 7 are the phase mode set in System Configurator (bit 7 floating; bits 6 and 7 floating
+with return to the original phase), so `86` is the floating 180° leg and a fixed split-phase leg would read `06`. In
+the corpus the angle agrees with the three files named after theirs (System E at 120° and 240°, System I at 180°,
+`tests/test_claims.py`); the mode bits rest on the contributor's account and on two values (`86`, `c6`). `mk2vsc`
+labels `c6` as it does `86`.
 
 The synthetic three-phase fixtures (`fixtures/synthetic/`) carry these byte patterns on cloned corpus blocks,
 so the decoding has a test in the repository; they are not evidence for the pattern, the files above are.
@@ -327,10 +361,11 @@ area   := len(2) | body[len] | tail
 ```
 
 The four bytes before `len` are settings 190 and 191, the grid-code / loss-of-mains words (0xffff = not
-applicable; 0xfff5 and 0x0001 / 0x0101 once a grid code has been applied; see docs/FIELDS.md). They are
+applicable; 0xfff5 or 0xfff6 and the code with a save count once a grid code has been applied; see docs/FIELDS.md). They are
 settings, not part of the record.
 
-Every block in the corpus fits one of these shapes (settings 190/191 shown first for orientation):
+Every block of Systems A to D fits one of these shapes (settings 190/191 shown first for orientation). The
+records of the other systems are in docs/ASSISTANTS.md 2; System I's bare blocks end `ff 00 10`, the 4096 budget.
 
 | Shape | Bytes | Where seen |
 |---|---|---|
@@ -338,39 +373,110 @@ Every block in the corpus fits one of these shapes (settings 190/191 shown first
 | bare, grid code removed | `f5 ff 00 00`, `f5 ff 00 ff` or `ff ff 00 00` \| `00 00` + `ff 00 0b` | bare blocks on which a grid code was once applied: some words stay (residual) |
 | 6-byte container | `ff ff ff ff` \| `06 00` + `a7 fe 00 00 57 01` + `ff fa 0a` | two files written by an older tool build (see docs/FIXTURES.md) |
 | stub | `ff ff ff ff` \| `40 00` + `a7 fe 00 00 57 01` + 56 × `ff` + `c0 0a`, then `ff 40 0a` | what VEConfigure wrote on both inverters after accepting a transplanted assistant and discarding it |
-| GUI-installed ESS | `f5 ff` + a word with low byte 1 and high byte 0 to 3 (settings 190/191) \| `c0 02` + 704-byte body, or `80 04` + 1152-byte body, then a 72-byte tail | every working ESS install (one record per inverter; the pair holds one of each). Settings 128 and 191 read 1 or 0x0101, equal to each other on every GUI-authored block, set per inverter |
+| GUI-installed ESS | `f5 ff` + a word with low byte 1 and high byte 0 to 3 (settings 190/191) \| `c0 02` + 704-byte body, or `80 04` + 1152-byte body, then a 72-byte tail | every working ESS install (one record per inverter; the pair holds one of each). On Systems A to D settings 128 and 191 read 0x0001 to 0x0301 (grid code 1, a per-inverter save count), equal to each other on every GUI-authored block |
 
 **Observed.** On bare, container and stub blocks the tail is `ff` + u16, and that u16 plus the body length
-is always 2816. **Inferred.** The u16 is a remaining-space counter over a 2816-byte assistant budget.
+is 2816 on every block of Systems A to H and 4096 on both blocks of the System I Quattro. **Inferred.** The u16 is a remaining-space counter over an
+assistant budget that depends on the model (2816 bytes on MultiPlus and MultiPlus-II, 4096 on this Quattro).
 
 **Observed.** On device-form ESS blocks the 72-byte tail is `ff` padding followed by
 `0e 00 8e 01 15 00 <4 bytes> ff 00 00`, where the 4 bytes follow the record slot, not the inverter or the
 system (`20 51 b8 4d` after every 1152-byte record, `76 c4 e8 db` after every 704-byte record, on every
-system and in the GUI export too). The upload form carries the same 13-byte trailer without
+one of Systems A to D and in the GUI export too; other systems carry other bytes there, docs/ASSISTANTS.md 2). The upload form carries the same 13-byte trailer without
 the padding and ending `00 00 00`. **Unknown.** What any of it means.
 
-**Observed.** The 1152-byte body is byte-identical across every system; the 704-byte body differs between
-systems in at most one byte (a primary/secondary flag). **Inferred.** The assistant payload is a fixed
-program template chosen by VEConfigure for the installation type, not something compiled per unit.
+**Observed.** The 1152-byte body is byte-identical across Systems A to D; the 704-byte body differs between
+them in at most one byte (a primary/secondary flag). Other systems carry other lengths and bodies
+(docs/ASSISTANTS.md 2).
+**Inferred.** The assistant payload is a program template chosen by VEConfigure for the installation type and
+its version, not something compiled per unit.
 **Unknown.** The body's encoding. It has the statistics of code (entropy about 6.2 bits/byte, recurring
 2-3 byte patterns) and contains recognisable parameter values (48.00 V, 10 %). `mk2vsc` reports the records;
 it does not author record bodies; it removes records and reinstalls the system's own earlier ones (`docs/ASSISTANTS.md` section 8).
 
-## 6. Observed / Inferred / Unknown, collected
+## 6. The `.vsc` and `.vms` files
+
+VEConfigure's File, Save writes a `.vsc`. VE.Bus System Configurator writes a `.vms` for the system and a `.vsc`
+for each unit. Neither is a VRM download, and mk2vsc never writes either. `mk2vsc show`, `validate` and `census`
+read them (`mk2vsc/vsc.py`). Every other command, and the writer, refuse a `.vsc` by name (`SavedSettingsFile`,
+docs/ERRORS.md). The layouts are O1LER's (mk2vsc-70). The evidence is the 18 files of Systems K and L
+(docs/FIXTURES.md), and tests/test_vsc.py asserts every Observed line below.
+
+### 6.1 `.vsc`
+
+**Observed.** The `.rvms` container and checksums, with three sections: `Mk2vscInfo` (format `1.33` on System K,
+`1.12` on System L), `BareSettingDataInfo` and `DatafileSection`. There is no serial and no `BareSettingData`
+block.
+
+| `BareSettingDataInfo` payload | Content | Status |
+|---|---|---|
+| +0x00 | u32 `2` | Observed |
+| +0x04 | u32 firmware: 2661556 on System K, 0 on the demo units of System L | Observed |
+| +0x14 (1.33), +0x10 (1.12) | header group, 9 bytes: units per phase, ?, unit mask, three zero bytes, phase byte, flag, unit index | Observed; on System L the same bytes as the unit's `.vms` record (§6.2) |
+| after the group | the rest of the header and the assistant area | Unknown |
+| end − 2304 | schema: 192 ten-byte records, as in `BareSettingInfo` | Observed: scale and offset equal System A's on 190 of the 192 records. The exceptions are 46, whose offset differs as on other 230 V units (mk2vsc-71), and 85 |
+| end − 384 | settings array, u16[192] | Observed: of every offset in the section, the one whose values best fit the file's own schema. 138/138 settings fit on System K and 136/138 on System L (74 and 85 fall outside), against 113 at the next-best offset |
+
+The flag's low nibble follows §3.1.1, `(phases − 1) << 2 | unit index`, and its high nibble is `f` in every `.vsc`.
+
+The `DatafileSection` payload is u32 `1`, u32 firmware, records of u16 key and f64 value, then u32 `9`,
+`VEDatafile` and one check byte.
+
+* **Observed:** the check byte makes the bytes after the leading u32 sum to 0 mod 256 in every file VEConfigure
+  wrote.
+* **Observed:** a key below 0x8000 is a setting id. Its value is the setting decoded with the file's own schema,
+  times a factor fixed per setting. The factor is the same in every file VEConfigure wrote, although the 12 V unit
+  and the demo units hold different raw values for 39 of those settings. It is 1 for 80 settings. Among them are 7
+  to 9, which come out in minutes (raw × 15, × 360 and × 60), 62, the period in ms, and 72, (raw + 1)/256. It is
+  1680 for the twelve voltage settings of these 12 V units, 60 for 23 settings (19 to 27, 31 to 35, 38 to 42, 53,
+  55, 67 and 69), 6 for charge current, 10 for setting 6, 2300 for six current settings (16, 28, 50 to 52 and 56),
+  and one value each for settings 12 (11445), 45 (26.714...), 47 (53) and 87 (-1000). A setting that decodes to 0
+  gives no factor (8 of the 135 below 190).
+* **Unknown:** what the factors other than 1 mean, and the keys from 0x8000 (35 on System K, 38 on System L;
+  O1LER infers checkbox and selector states).
+
+**What the contributor's A/B test shows, and what it does not.** O1LER changed setting 4 in the settings array of
+a saved file (31 → 25, `test_a`). Separately, they changed key 4 in its `DatafileSection` (186 → 120, `test_b`).
+They fixed each section checksum and report that VEConfigure showed 25 A for `test_a` and 31 A for `test_b`. The
+tests confirm that each file differs from the saved one only at those bytes and that section's checksum. `test_b`
+leaves the `DatafileSection` check byte as it was, so its result cannot tell "VEConfigure ignores this section"
+from "VEConfigure rejected the section as corrupt and used the settings array". We have not run VEConfigure on any
+of these files. mk2vsc does not edit `.vsc` files, so neither reading changes what it does.
+
+### 6.2 `.vms`
+
+**Observed.** A `.vms` is not a section file. It is a 14-byte header, one 54-byte record per unit, then u32 `4`,
+`VE.Bus configuration file` and one check byte, which makes all the bytes sum to 0 mod 256.
+
+| Offset | Content | Status |
+|---|---|---|
+| header +0x01 | phase mode of L2 and L3: `00` fixed, `01` floating, `02` floating with return to the original phase | Observed: matches the contributor's file names, and the mode bits (6–7) of the phase byte in the non-L1 units' `.vsc` |
+| header, other bytes | `02` or `04` at +0x00 on the split- and three-phase files, constants, and a word that changes with the mode | Unknown |
+| record +0x00 | u32 unit id; the name at +0x1e (u8 length 9) is `$` and the id in hex | Observed |
+| record +0x09 | the header group, as in the `.vsc` | Observed: equal to the unit's `.vsc` header group, matched by unit index. Two differences: the flag's high nibble is `e` here and `f` in the `.vsc`, and on the split-phase floating sets the phase byte stays `06` here while the `.vsc` carries `86` or `c6` |
+| other record bytes | | Unknown |
+
+A `.vms` saved before the units were linked (`split_unconfigured`) lists both units at L1 with unit index 0.
+
+## 7. Observed / Inferred / Unknown, collected
 
 **Observed** (asserted by tests on every good fixture)
 
 * section grammar, pointer chain contiguous and ending at EOF, every checksum a plain word sum
-* `Mk2vscInfo` and `BareSettingInfo` constant across the corpus
-* serial at +0x3a, firmware 2729560 at +0x1b with bits 24..31 clear, `3` at +0x13, `0x0180` at +0x57
-* assistant flag ∈ {f4, f5, e4, e5} with the low nibble tied to the slot bytes
+* `BareSettingInfo` constant per firmware; `Mk2vscInfo` `"1.33"` on every file but System I's (`"1.30"`)
+* serial at +0x3a (+0x38 on the shorter header), a seven-digit firmware number at +0x1b, `3` at +0x13, `0x0180`
+  directly before the settings; firmware 2729560 with bits 24..31 clear on every block of Systems A to D
+* assistant flag: low nibble `(phases − 1) << 2 | phase master's unit index` on every device download and GUI
+  export; high nibble `e`/`f` on format 1.33, `5` on the one 1.30 file; {f4, f5, e4, e5} on Systems A to D
 * a one-block file is the byte prefix of the two-block file up to the second block: the first block's pointer
   already equals its own end (tests/test_short_files.py, fixtures/synthetic/)
-* upload-form shift of exactly 10 bytes; setting 5 reads 120 (V) on every block under the shifted or
-  unshifted offset, which is how the shift was pinned
+* upload-form shift of exactly 10 bytes; setting 5 lies inside its schema range on every block under the
+  shifted or unshifted offset (120 V on Systems A to D and I, 230 V on E to H), which is how the shift was pinned
 * save timestamp plausible on every device-form block
-* assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks; ESS records 704/1152 only
+* assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks (4096 on the Quattro); one record per
+  block on every ESS download, 704/1152 only on Systems A to D
 * block order not stable; content identical by serial
+* the `.vsc` and `.vms` layouts of §6, on the 18 files of Systems K and L
 
 **Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 2 three-phase; four firmware
 families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/QA.md)
@@ -386,21 +492,24 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * +0x35 is the phase served and +0x37 the unit index (§3.1.1); the firmware number is the low 24 bits of the
   word at +0x1b (§3.3, one file)
 * the +0x4f stamp is the file-generation time and not an acceptance gate (tests/test_timestamp_not_a_gate.py)
-* the trailer u16 is a free-space counter over 2816 bytes
-* the assistant body is a fixed template per installation type
+* the trailer u16 is a free-space counter over a per-model budget (2816 bytes; 4096 on the Quattro)
+* the assistant body is a template per installation type and version
 
 **Unknown**
 
-* the 2070 bytes after the schema records in `BareSettingInfo`
-* header bytes +0x1f..+0x34 and the `0x0180` word at +0x57
+* the bytes after the schema records in `BareSettingInfo` (2070 in a 4001-byte payload)
+* header bytes +0x1f..+0x34
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
-* settings 128..189 (0xffff on bare blocks; the GUI ESS install writes a value with low byte 1 and high byte 0 to 3 into 128, equal to 191; 129 to 189 stay 0xffff on every block we hold)
-* the flag's low nibble on single units and parallel pairs, the `00`/`03` unit index pair on the one parallel file, and whether `86` is the only split-phase phase byte (§3.1.1)
+* settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means; what 191's low byte checks (18 for code 17)
+* the `00`/`03` unit index pair on the one parallel file; the flag's high nibble `5` on format 1.30 (§3.1.1)
 * the firmware word's high byte (§3.3): meaning, and whether a device accepts a file that carries it
-* schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 3745 to 4001 bytes; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file
-* Quattro files (a second AC input): one outside file populates setting 49 on a single unit; no corpus file does
+* schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 2209 bytes on System I to 4001; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file
+* Quattro files (a second AC input): what setting 49 does on them. It reads 130 on both System I blocks and 0 on
+  every other block (tests/test_claims.py); one file outside the corpus populates it on a single unit
 * whether the GX checks the section checksum before writing (untested on hardware by anyone we know of)
+* in a `.vsc`: the header after the group, the assistant area, the `DatafileSection` factors and its keys from
+  0x8000, and whether VEConfigure reads or checks that section; in a `.vms`: the bytes §6.2 marks Unknown
 
 If you hold a file outside our envelope, `mk2vsc validate` and `mk2vsc census` on it are the most useful
 contributions you can make; see `CONTRIBUTING.md` and docs/donate.md.

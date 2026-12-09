@@ -44,11 +44,33 @@ def test_blocks_in_one_file_have_distinct_serials_and_slots(good_files, manifest
         assert len({u.slot for u in blocks}) == len(blocks), f"{name}: slot bytes (+0x35,+0x37) must differ between units"
 
 
-def test_assistant_flag_values(good_files):
-    seen = collections.Counter(u.assistant_flag for _, u in _units(good_files))
+def test_assistant_flag_values(good_files, manifest):
+    """docs/FORMAT.md 3.1.1. Low nibble: bits 2-3 = number of phases - 1, bits 0-1 = the unit index of the master
+    of the block's phase (the lowest unit index among the blocks with its phase byte). High nibble: e or f on
+    format 1.33, 5 on the format 1.30 file. On every device download and GUI export; our prepared files include
+    known-defective grafts whose two blocks share slot (00, 0)."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    seen = collections.Counter()
+    for name, data in good_files.items():
+        if by_file[name]["origin"] not in ("download", "gui-export"):
+            continue
+        f = RvmsFile.parse(data)
+        blocks = unit_blocks(f)
+        phases = {u.phase_byte for u in blocks}
+        version = f.section(b"Mk2vscInfo").payload[6:]
+        for u in blocks:
+            master = min(v.unit_index for v in blocks if v.phase_byte == u.phase_byte)
+            assert u.assistant_flag & 0x0F == (len(phases) - 1) << 2 | master, (name, u.serial, hex(u.assistant_flag))
+            assert u.assistant_flag >> 4 in ({0xE, 0xF} if version == b"1.33" else {0x5}), (name, version, u.assistant_flag)
+            seen[u.assistant_flag] += 1
+    assert set(seen) == {0xF4, 0xF5, 0xE4, 0xE5, 0xE0, 0xE8, 0xE9, 0xEA, 0x54, 0x55}, seen
+
+
+def test_systems_a_to_d_flags_are_the_split_phase_pair_values(home_files):
+    seen = collections.Counter(u.assistant_flag for _, u in _units(home_files))
     assert set(seen) <= {0xF4, 0xF5, 0xE4, 0xE5}, seen
-    for name, u in _units(good_files):
-        # low nibble encodes the slot: x4 pairs with slot (00,00), x5 with (86,01)
+    for name, u in _units(home_files):
+        # x4 on slot (00,00), x5 on (86,01)
         assert (u.assistant_flag & 0x0F) == (4 if u.slot == (0, 0) else 5), (name, u.slot, u.assistant_flag)
 
 
@@ -75,6 +97,16 @@ def test_upload_form_shift_puts_settings_at_0x63(good_files):
 def test_systems_a_to_d_are_120_v_inverters(home_files):
     for name, u in _units(home_files):
         assert u.setting(5) == 120, name
+
+
+def test_contributed_systems_output_voltage(good_files):
+    """230 V on Systems E to H, 120 V on the System I Quattro (docs/FORMAT.md 7)."""
+    for name, u in _units(good_files):
+        system = name.split("/")[0]
+        if system in ("system_e", "system_f", "system_g", "system_h"):
+            assert u.setting(5) == 230, name
+        elif system == "system_i":
+            assert u.setting(5) == 120, name
 
 
 def test_save_timestamp_is_a_plausible_unix_time(good_files):
@@ -105,10 +137,11 @@ def test_systems_a_to_d_settings_decode_to_their_installed_values(home_files):
         assert u.setting(88) == 5200, name
 
 
-def test_grid_code_flag_tracks_gui_authored_ess(good_files, manifest):
-    """Setting 81 is 0 on every bare download and 1 on every block whose assistant was installed via the GUI."""
+def test_systems_a_to_d_grid_code_is_none_or_other(home_files, manifest):
+    """On Systems A to D setting 81 (the grid code, tests/test_toggle_chain.py) is 0 on every bare download and 1
+    (Other) on every block whose assistant was installed via the GUI."""
     by_file = {e["file"]: e for e in manifest["entries"]}
-    for name, u in _units(good_files):
+    for name, u in _units(home_files):
         e = by_file[name]
         if e["state"] == "bare" and e["origin"] == "download":
             assert u.setting(81) == 0, name
@@ -122,10 +155,15 @@ def test_retracted_vs_soc_field_is_the_high_byte_of_setting_88(good_files):
             assert u.raw[u.setting_offset(88) + 1] == 0x14 == 20
 
 
-def test_settings_region_129_to_189_is_unprogrammed_on_bare_blocks(good_files):
+def test_settings_129_to_189_are_the_grid_code_parameter_block(good_files):
+    """docs/FIELDS.md 128-191: 0xffff when no named standard is selected (81 = 0 none, 1 Other); filled for a named
+    one, with the same 61 words on every block carrying that code (17 on Systems E and F, 5 on F and G)."""
+    filled = {0: 0, 1: 0, 5: 15, 17: 38}
+    blocks = {}
     for name, u in _units(good_files):
-        if not u.has_assistant_flag:
-            assert all(v == 0xFFFF for v in u.settings()[129:190]), name   # 190/191 may hold grid-code residuals
+        code, region = u.setting(81), tuple(u.settings()[129:190])
+        assert sum(v != 0xFFFF for v in region) == filled[code], (name, u.serial, code)
+        assert blocks.setdefault(code, region) == region, (name, u.serial, code)
 
 
 def test_field_table_is_consistent():
@@ -183,3 +221,61 @@ def test_grid_code_checker_words_agree_on_gui_authored_ess_downloads(good_files,
             seen["graft_unequal"] += u.setting(128) != u.setting(191)
     assert seen["gui"] >= 10 and seen["graft"] >= 10, seen
     assert seen["graft_unequal"] >= 10, seen   # every graft file has at least one inverter with 128 != 191
+
+
+def test_phase_bytes_in_the_corpus_and_their_angle(good_files, manifest):
+    """docs/FORMAT.md 3.1.1: every phase byte in the corpus has a label, and the low nibble times 30 degrees is the
+    angle the contributor named the file after (System E 120 and 240 degrees, System I 180)."""
+    from mk2vsc.units import PHASE_LABELS
+    seen = {u.phase_byte for _, u in _units(good_files)}
+    assert seen == {0x00, 0x04, 0x08, 0x86, 0xC6} and seen <= set(PHASE_LABELS), seen
+    named = {"two_phase_120": 120, "two_phase_240": 240, "split_phase_180": 180}
+    checked = 0
+    for e in manifest["entries"]:
+        for key, angle in named.items():
+            if key in e.get("contributed", ""):
+                second = [u for u in unit_blocks(RvmsFile.parse(good_files[e["file"]])) if u.phase_byte][0]
+                assert (second.phase_byte & 0x0F) * 30 == angle, (e["file"], hex(second.phase_byte))
+                checked += 1
+    assert checked == 3
+
+
+def _system_of(manifest):
+    return {e["file"]: e["system"] for e in manifest["entries"]}
+
+
+def test_phase_bytes_unit_indexes_and_flags_of_the_contributed_systems(good_files, manifest):
+    """docs/FORMAT.md 3.1.1, the table of Systems E to I: (+0x35, +0x37, +0x36) of each block, in unit-index order,
+    on every file of each system."""
+    system = _system_of(manifest)
+    seen = collections.defaultdict(set)
+    for name, data in good_files.items():
+        if system[name] in ("E", "F", "G", "H", "I"):
+            us = sorted(unit_blocks(RvmsFile.parse(data)), key=lambda u: u.unit_index)
+            seen[system[name]].add(tuple((u.phase_byte, u.unit_index, u.assistant_flag) for u in us))
+
+    def pair(phase, flag):
+        return (0x00, 0, flag), (phase, 1, flag + 1)
+
+    assert dict(seen) == {
+        "E": {pair(0x04, 0xE4), pair(0x08, 0xE4), pair(0x04, 0xF4)},
+        "F": {((0x00, 0, 0xE0),)},
+        "G": {((0x00, 0, 0xE8), (0x04, 1, 0xE9), (0x08, 2, 0xEA))},
+        "H": {tuple((4 * (i % 3), i, 0xE8 + i % 3) for i in range(6))},
+        "I": {pair(0xC6, 0x54)},
+    }
+
+
+def test_settings_1_and_49_per_system(good_files, manifest):
+    """docs/FIELDS.md, the observed values of settings 1 and 49; docs/FORMAT.md 7 (setting 49 on the Quattro)."""
+    system = _system_of(manifest)
+    s1 = collections.defaultdict(set)
+    for name, data in good_files.items():
+        if system[name] == "extra":
+            continue
+        for u in unit_blocks(RvmsFile.parse(data)):
+            assert u.setting(49) == (130 if system[name] == "I" else 0), (name, u.serial, u.setting(49))
+            s1[system[name]].add(u.setting(1))
+    assert all(s1[s] == {0x4DFE} for s in "ABCDFG"), dict(s1)
+    assert s1["H"] == s1["I"] == {0x5DFE}
+    assert 0xCDFE in s1["E"] and len(s1["E"]) == 6

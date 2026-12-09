@@ -26,9 +26,10 @@ def test_flag_names_agree_with_the_identifier_table():
 
 
 def test_placement_counts():
-    """62 numeric/enum settings (57 from talas9's 102-field table, 5 more from our Ignore-AC screenshot) and 32 bits placed,
-    7 derived, 6 unplaced; every field with a placement is at least LOW."""
-    assert len(UI_BY_EPROM) == 62 and len(UI_BITS) == 32 and len(DERIVED) == 7 and len(UNPLACED) == 6
+    """62 numeric/enum settings (57 from talas9's 102-field table, 5 more from our Ignore-AC screenshot) and 34 bits placed
+    (2 from the contributed VEConfigure chain), 10 derived, 2 unplaced; every field with a placement is at least LOW."""
+    assert len(UI_BY_EPROM) == 62 and len(UI_BITS) == 34 and len(DERIVED) == 10 and len(UNPLACED) == 2
+    assert sum(1 for u in UI_BITS.values() if u.source == "contributed") == 2
     assert sum(1 for u in UI_BY_EPROM.values() if u.source == "ours") == 9
     for eprom in UI_BY_EPROM:
         f = next(x for x in FIELDS if x.eprom == eprom)

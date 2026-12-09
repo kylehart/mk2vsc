@@ -4,6 +4,7 @@ mk2vsc: Victron VEConfigure .rvms files without VEConfigure.
 Start here (one file downloaded from VRM > Device list > Remote VEConfigure):
 
     mk2vsc show     download.rvms                        what is in it, per inverter, in plain labels
+                                                         (also reads a .vsc or .vms, read-only)
     mk2vsc edit     download.rvms absorption=56.8 float=54.0
                                                          writes download.edited.rvms; upload THAT through VRM
     mk2vsc verify   download.edited.rvms redownload.rvms  after the upload: did the device take exactly your change?
@@ -40,7 +41,7 @@ from .diff import diff_files, render as render_diff
 from .qualify import Intent, qualify_file, render as render_qual
 from .assistants import parse_assistant_area, grid_code_words
 from .history import load_snapshots, changes as history_changes, render as render_history
-from . import api
+from . import api, vsc
 
 
 def _fail(msg: str, rc: int = 1) -> int:
@@ -76,6 +77,15 @@ def cmd_show(a):
     rc = 0
     for p in a.files:
         try:
+            with open(p, "rb") as fh:
+                data = fh.read()
+            if vsc.kind_of(data) != "rvms":
+                if a.json:
+                    raise RvmsParseError("--json reads VRM downloads only; run show without it on a .vsc or .vms")
+                print(vsc.render(data, p, include_unknown=a.all))
+                if len(a.files) > 1:
+                    print()
+                continue
             cfg = api.load(p)
         except (RvmsParseError, OSError) as e:
             rc = 1
@@ -264,7 +274,15 @@ def cmd_validate(a):
     rc = 0
     for p in a.files:
         try:
-            f = RvmsFile.load(p)
+            with open(p, "rb") as fh:
+                data = fh.read()
+            kind = vsc.kind_of(data)
+            if kind == "vms":
+                ok = vsc.parse_vms(data).checksum_ok
+                print(f"{'OK ' if ok else 'BAD'} {p}  (.vms, sum of bytes {'0' if ok else 'not 0'} mod 256)")
+                rc = rc if ok else 1
+                continue
+            f = RvmsFile.parse_container(data) if kind == "vsc" else RvmsFile.parse(data)
         except (RvmsParseError, OSError) as e:
             rc = 1
             print(f"BAD {p}: {e}")
@@ -275,7 +293,8 @@ def cmd_validate(a):
             if not ok:
                 rc = 1
         if f.all_checksums_ok:
-            print(f"OK  {p}  ({len(f.sections)} sections, {len(f.unit_sections)} inverters)")
+            what = ".vsc, one unit" if kind == "vsc" else f"{len(f.unit_sections)} inverters"
+            print(f"OK  {p}  ({len(f.sections)} sections, {what})")
     return rc
 
 

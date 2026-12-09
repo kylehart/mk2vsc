@@ -1,7 +1,7 @@
 """
 The device's own settings schema, read from the ``BareSettingInfo`` section.
 
-``BareSettingInfo`` (4001 bytes, identical in every file we hold) starts with an 11-byte header
+``BareSettingInfo`` (4001 bytes on Systems A to D, identical in every file of one firmware) starts with an 11-byte header
 (``04 00 00 00`` | u32 firmware version | ``02 80 07``) followed by one 10-byte record per setting::
 
     record := i16 scale | i16 offset | u16 default | u16 min | u16 max
@@ -21,12 +21,12 @@ and 55.20), charge current (0 to 35 A on this model), output voltage (95 to 128 
 is the mask of settable bits.  189 of the 190 bounded settings (0 to 189) in the corpus fall inside their own [min, max]; the
 exception is that flags mask.
 
-The 2070 bytes after the records (a per-setting attribute byte table and an offset-indexed set of
+The bytes after the records (2070 in a 4001-byte payload: a per-setting attribute byte table and an offset-indexed set of
 variable-length ``f5 ff 3e 0f`` records) are not decoded; see issue #6.
 
 ``HEADER_LEN``, ``RECORD_LEN`` and ``N_RECORDS`` are the values Observed on the corpus firmware (2729560) and
 on every file run through tools/validate_dir.py (10 files, four firmware families, format 1.30 to 1.33; the
-payload after the records varies, 3745 to 4001 bytes in total).  A payload shorter than they imply is refused
+payload after the records varies, 2209 to 4001 bytes in total, 2209 on System I).  A payload shorter than they imply is refused
 as ``SectionTooShort`` with the observed length and the record count it would hold.  Evidence that some file
 may differ: talas9/rvsc-tools (MIT) reads its reference file, a 4562-byte single-unit save from a MultiPlus
 24/1200 on firmware 2667558 with VEConfigure 1.33, by searching the ``BareSettingInfo`` header length

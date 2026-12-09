@@ -85,8 +85,12 @@ BARE_FLAGS = {0xF4, 0xF5}
 SPLIT_PHASE_PAIR_SLOTS = ((0x00, 0), (0x86, 1))
 
 # Phase byte (+0x35) labels.  Observed: 00 on every single-unit block; 00 / 86 on the two blocks of a split-phase
-# pair (corpus); 00 / 04 / 08 on three-phase files, cycling with the unit index.  Inferred: the L1/L2/L3 reading.
-PHASE_LABELS = {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x86: "L2 (split-phase)"}
+# pair (Systems A to D), 00 / c6 on the Quattro pair (System I); 00 / 04 / 08 on three-phase files, cycling with the
+# unit index; 00 / 04 or 00 / 08 on the two-phase pair (System E).  Inferred: the L1/L2/L3 reading, and O1LER's
+# (mk2vsc-70): the low nibble is the angle in 30-degree steps, bits 6-7 the phase mode (docs/FORMAT.md 3.1.1).
+# 06, 84 and 88 are seen only in the System Configurator demo files of System L (.vsc and .vms; mk2vsc/vsc.py).
+PHASE_LABELS = {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x06: "L2 (split-phase)", 0x86: "L2 (split-phase)",
+                0xC6: "L2 (split-phase)", 0x84: "L2", 0x88: "L3"}
 
 
 def split_phase_pair_refusal(units) -> Optional[str]:
