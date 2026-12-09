@@ -8,8 +8,8 @@ The area starts right after setting 191 (+0x1d9 device form, +0x1e3 upload form)
 * Bare block (no assistant): length 0, then the 3 trailer bytes ``ff 00 0b`` (free-space counter 2816; 4096,
   ``ff 00 10``, on the one Quattro we hold).
 * ESS: one record per block.  On the split-phase pairs of Systems A to D the length is 704 or 1152 (one
-  per inverter, by role), then a 72-byte tail, and the bodies are byte-identical across those systems
-  except for a single primary/secondary flag byte; the GUI's upload form writes them compact (670 / 1102).
+  per inverter, by role), then a 72-byte tail, and each body is byte-identical across those systems; the GUI's
+  upload form writes them compact (670 / 1102).
   Other systems carry other lengths and bodies (1088 on a single unit; 1152 + 704 + 704 on one three-phase
   system; 934, 168 and 53 on another, with an 18-byte tail); docs/ASSISTANTS.md section 2.
 * Container: length 6, body ``a7 fe 00 00 57 01`` (two files from an older tool build).
@@ -20,20 +20,67 @@ The area starts right after setting 191 (+0x1d9 device form, +0x1e3 upload form)
 The four bytes before the length (``ff ff ff ff`` bare, ``f5 ff 01 01`` on ESS blocks) are VE.Bus settings
 190 and 191, the grid-code / loss-of-mains words; see ``grid_code_words`` and docs/FIELDS.md.
 
+After the record, its tail carries an id trailer and a program checksum::
+
+    0e 00 | u16 assistant id ... | 15 00 | 4-byte checksum        (``program_checksum``, ``program_trailer``)
+
+The id is 0x018e on every ESS record of Systems A to F, 0x0190 on G and 0x018d on H.  The checksum holds on every
+record in the corpus except one 2026-07-20 System C download whose body is not the program; an edited program
+whose checksum was left stale stopped the inverters with VE.Bus error 6 (docs/ASSISTANTS.md sections 1 and 4).
+
 We do NOT understand the record body.  It looks like a compiled program (entropy ~6.2 bits/byte,
 recurring 2-3 byte opcodes, embedded parameter values such as 48.00 V and 10 %).  This module reports
 structure; it does not author it (`mk2vsc.assistant` removes records and reinstalls a system's own earlier ones).
 """
 from __future__ import annotations
 
+import re
 import struct
-from typing import Dict, List
+from typing import Dict, Iterable, List, Optional
 
 from .units import UnitBlock
 
 CONTAINER_SIG = b"\xa7\xfe\x00\x00\x57\x01"
 STUB_MAGIC = b"\x40\x00" + CONTAINER_SIG     # len 64 + signature, as it appears in the area
 BUDGET = 2816                                # free-space counter + body length on bare/container/stub blocks (MultiPlus; 4096 on the Quattro)
+TRAILER_RE = re.compile(rb"\x0e\x00((?:..)+?)\x15\x00(....)", re.S)     # 0e 00 | u16 ids | 15 00 | checksum
+
+
+def program_checksum(body: bytes, ids: Iterable[int]) -> bytes:
+    """The four checksum bytes that follow a record's id trailer ``0e 00 <u16 ids> 15 00``.
+
+    A complement word sum.  The stream is the record body without its trailing 0xff padding (the device pads the
+    record, the GUI's upload form writes it compact, and both carry the same checksum), 0xff-padded to a 4-byte
+    boundary, then the trailer, itself 0xff-padded in front to a multiple of 4.  The checksum is
+    -(sum of the stream's little-endian u32 words + the number of words + 1) mod 2**32, little-endian.
+    """
+    compact = bytes(body).rstrip(b"\xff")
+    trailer = b"\x0e\x00" + b"".join(struct.pack("<H", i) for i in ids) + b"\x15\x00"
+    stream = compact + b"\xff" * (-len(compact) % 4) + b"\xff" * (-len(trailer) % 4) + trailer
+    words = struct.unpack("<%dI" % (len(stream) // 4), stream)
+    return struct.pack("<I", -(sum(words) + len(words) + 1) & 0xFFFFFFFF)
+
+
+def program_trailer(area: bytes) -> Optional[Dict]:
+    """The id trailer and program checksum after the record in an assistant area.
+
+    None when the area holds no program: a bare block, an empty container or stub, a record longer than the
+    area, or no ``0e 00 ... 15 00`` trailer after it.  ``ok`` says whether the stored checksum is the one
+    ``program_checksum`` computes; ``offset`` is where the four checksum bytes start in the area.
+    """
+    if len(area) < 2:
+        return None
+    length = struct.unpack_from("<H", area, 0)[0]
+    body = area[2: 2 + length]
+    if not length or len(body) < length or body.startswith(CONTAINER_SIG):
+        return None
+    m = TRAILER_RE.search(area, 2 + length)
+    if not m or not 1 <= len(m.group(1)) // 2 <= 8:
+        return None
+    ids = struct.unpack("<%dH" % (len(m.group(1)) // 2), m.group(1))
+    stored, computed = m.group(2), program_checksum(body, ids)
+    return {"ids": list(ids), "stored": stored.hex(), "computed": computed.hex(), "ok": stored == computed,
+            "offset": m.start(2)}
 
 
 def parse_records(area: bytes):
@@ -81,6 +128,10 @@ def parse_assistant_area(u: UnitBlock) -> Dict:
     elif rec["length"] > 0:
         out["kind"] = "records"
         out["summary"] = f"assistant record: {rec['length']}B"
+        out["program"] = program_trailer(area)
+        if out["program"] and not out["program"]["ok"]:
+            out["summary"] += (f"; program checksum STALE (stored {out['program']['stored']}, "
+                               f"computed {out['program']['computed']})")
     else:
         out["kind"] = "none"
         out["summary"] = "no assistant"

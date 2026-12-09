@@ -9,7 +9,7 @@ description: "129 real .rvms and .rvsc files from ten systems (92 from our own f
 
 * 92 `.rvms` files: every distinct file we collected while operating four inverter systems between June and
   September 2026 (duplicates by SHA-256 were dropped);
-* 37 `.rvms` and `.rvsc` files a contributor attached publicly to mk2vsc-70 in December 2026, from six other
+* 37 `.rvms` and `.rvsc` files a contributor attached publicly to mk2vsc-70 in November 2026, from six other
   systems.
 
 Every corpus test in `tests/` runs against the real files except the malformed and refused ones listed under
@@ -28,7 +28,7 @@ Four two-inverter, split-phase MultiPlus systems, each with its own battery. The
 as System A to D throughout this repository; the letters are public aliases, not the systems' names.
 Inverter serials in the files are pseudonyms of the same shape as real ones (`HQ0000A0001` = System A,
 first inverter): the 11 serial bytes in each block were replaced and the section checksums recomputed;
-every other byte is as downloaded. The two deliberately broken negatives keep their broken checksums.
+every other byte is as downloaded. The three negative controls (below) keep their broken checksums and pointers.
 
 | system | inverters |
 |---|---|
@@ -100,8 +100,8 @@ found:
 
 * `deviceform`: ten zero bytes at block offset +0x45. All device downloads are this form.
 * `uploadform`: the 16-byte blob VEConfigure inserts at +0x45 followed by four zeros, which shifts
-  every later offset by ten bytes. GUI exports are this form; so are two of our prepared files that
-  imitated it.
+  every later offset by ten bytes. GUI exports are this form; so are six of our prepared files: five early
+  files that imitated it, and the 2026-09-04 System D removal that `mk2vsc assistant` writes in this form.
 
 **date** is the newest save timestamp found inside the file (block offset +0x4f, unix time, UTC),
 so it is the day the device or the GUI last saved the configuration, not the day the file was
@@ -138,8 +138,8 @@ validates on its own:
 `fixtures/synthetic/` holds three files that are not device downloads. They are built from System A blocks
 by `tools/gen_synthetic_fixtures.py` with the same section code the writer uses, and a test checks that the
 files on disk are what the generator produces. They exist so that the single-unit and three-phase code paths
-have a fixture in the repository; the evidence for those shapes is real files run outside the repository
-(docs/QA.md, docs/FORMAT.md 3.1.1). The manifest marks them `origin: synthetic` with a `source` key, and the
+have a fixture in the repository; the evidence for those shapes is the real files of Systems F, G and H and the
+files run outside the repository (docs/QA.md, docs/FORMAT.md 3.1.1). The manifest marks them `origin: synthetic` with a `source` key, and the
 corpus claim tests exclude them.
 
 | file | what it is |
@@ -169,7 +169,7 @@ Serials HQ0000A0003 to HQ0000A0008 exist only in these files.
 * **The installer's GUI exports.** `system_c/system_c_2026-07-13_gui-export_half-ess_uploadform_1.rvms`
   is a VEConfigure export with the ESS assistant on one inverter only (the first, defective attempt);
   `system_c_2026-07-21_gui-export_ess_uploadform_1.rvms` is the corrected export with the assistant on
-  both. They are the only upload-form files not made by us, and `system_c_2026-07-24_download_ess_deviceform_1.rvms`
+  both. They are the only upload-form files of Systems A to D not made by us, and `system_c_2026-07-24_download_ess_deviceform_1.rvms`
   is the device's own download after the second one was applied: the same settings, the same
   assistant records in padded form, zeros at +0x45.
 * **The older-build layout.** `system_b/system_b_2026-06-08_download_bare_deviceform_{1,2}.rvms` were written

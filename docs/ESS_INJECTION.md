@@ -18,8 +18,9 @@ system. The GUI-authored installs on the same hardware all run.
 **What we ask.** If you try this, do it on a system nobody depends on, with a healthy CAN-bus BMS
 connected, with a bypass path for the loads, and with a fresh bare download ready to upload back. Then
 send us the bytes: the file you uploaded, the re-download, and what the GX showed. The code is in
-`mk2vsc/experimental/`, gated behind `--i-accept-the-risk`; `tests/test_experimental.py` reproduces every
-file we uploaded in August 2026 from its baseline so you can see exactly what was tried.
+`mk2vsc/experimental/`, gated behind `--i-accept-the-risk`; `tests/test_experimental.py` reproduces three
+of the files we uploaded in August 2026 (System A v3, System D's one-shot graft and upload-form v2) from their
+baselines, so you can see what was tried.
 
 Vocabulary: systems are System A, System B, System C, System D; inverters by serial; "the installer" is the
 company that holds the grid-code password and performed the GUI installs. Block offsets are relative to
@@ -29,7 +30,8 @@ the `B` of `BareSettingData` (docs/FORMAT.md); settings are by VE.Bus ID (docs/F
 
 We hold a clean same-system pair: System C's bare download of 2026-06-23 and its device download of
 2026-07-24 after the installer's GUI session (which also corrected the charge profile and Virtual Switch
-thresholds, so not every line below is ESS). `mk2vsc diff` output, verbatim:
+thresholds, so not every line below is ESS). `mk2vsc diff` output at the time, verbatim; field names and units
+have changed since (settings 7 and 8 print in minutes, 15 is `vs_usage`, 81 `grid_code`):
 
 ```
 $ mk2vsc diff fixtures/system_c/system_c_2026-06-23_download_bare_deviceform_1.rvms \
@@ -94,8 +96,8 @@ slot-(86,01) block. The low nibble is the slot; the high nibble drops from f to 
 | (86,01) | e5 | second record | 0101 (0001 on System B) | 704 | 670 |
 
 The 1152-byte body is byte-identical on System C, System B, System A and System D. The 704-byte body is
-byte-identical too; the one byte that differs between systems is setting 191 (the LOM word) before the record
-header (0101 on three systems, 0001 on System B). So the assistant payload is a template chosen by role,
+byte-identical too; the one byte that differs between systems is setting 191, whose high byte counts grid-code
+saves (docs/FIELDS.md), before the record header (0101 on three systems, 0001 on System B). So the assistant payload is a template chosen by role,
 not compiled per inverter. We cannot read the body: entropy about 6.2 bits per byte, recurring two and
 three byte sequences, and recognisable parameter values inside it (48.00 V as `c0 12`, 10 % as
 `0a 00`). VE.Bus error 6 is "DDC program error", and truncating this region produced exactly that error,
@@ -103,20 +105,20 @@ so we treat it as a program.
 
 **The "install state": ordinary settings the wizard writes.** We found these by byte offset in August
 and only understood them as settings in September, when the settings array was mapped to VE.Bus IDs.
-Every GUI-installed ESS block we hold has:
+Every GUI-installed ESS block of Systems A to D has:
 
 | Setting | Value after install | Meaning | Note |
 |---|---|---|---|
-| 0 (flags0) bit 11 | cleared | EnableReducedFloat off (Victron's flag name) | the "+0x5a 0x89 -> 0x81" byte |
+| 0 (flags0) bit 11 | cleared | storage mode off (Victron's EnableReducedFloat) | the "+0x5a 0x89 -> 0x81" byte |
 | 7 | 2 | repeated absorption time | |
 | 8 | 4 | repeated absorption interval | |
 | 10 | 1 | charge characteristic: fixed | lithium |
-| 15 | 0 | unknown toggle | |
-| 60 | 48 | solar & wind priority flags | bare blocks read 16 or 0 |
-| 62 (low byte) | 0xc3 | unknown (41667) | bare reads 41666 |
+| 15 | 0 | Virtual Switch usage: not used | bare blocks read 3 |
+| 60 | 48 | flags2 (bit register) | bare blocks read 16 or 0 |
+| 62 (low byte) | 0xc3 | `output_frequency_Hz`, a period (41667 = 60 Hz); its meaning is questioned in issue #57 | bare reads 41666 |
 | 64 | as typed in the wizard | battery capacity, Ah | 300 on the template system. We stamped 300 onto System A (200 Ah) on v7 and onto System D; an error we did not understand at the time |
-| 81 | 1 | grid code active | 0 on every bare block |
-| 128 | 1 (0x0101 on one System C block) | LOM configuration A | 0xffff on bare blocks |
+| 81 | 1 | grid code: 1 is "Other" | 0 on every bare block |
+| 128 | 1 (0x0101 on one System C block) | grid-code word A: code in the low byte, save count in the high | 0xffff on bare blocks |
 
 `mk2vsc.experimental.ess_graft.INSTALL_STATE` is that list. It is applied only with `install_state=True`,
 and `capacity_ah` lets you supply the right capacity.
@@ -124,8 +126,9 @@ and `capacity_ah` lets you supply the right capacity.
 **The device-form tail.** After the record the device stores 0xff padding and a 13-byte trailer, 72
 bytes in all. The trailer is `0e 00 8e 01 15 00 <4 bytes> ff 00 00`. The four bytes are
 `20 51 b8 4d` on every slot-(00,00) block and `76 c4 e8 db` on every slot-(86,01) block, across all four
-systems and the installer's GUI export. They follow the role, not the inverter. What they mean is
-unknown.
+systems and the installer's GUI export. They follow the role, not the inverter. What they mean was
+unknown then; on 2026-10-24 they turned out to be the program's checksum, equal wherever the body is equal
+(docs/ASSISTANTS.md 1).
 
 **The upload form.** The installer's GUI export of the same configuration differs from the device
 download in four ways: a 16-byte blob at +0x45 (12 constant bytes `01 00 08 00 4a 39 81 80 4e 93 d7 0c`
@@ -181,7 +184,9 @@ inconsistent. It is not evidence about why a consistent file still does not star
 the device demanding a password. On 08-12 a fresh download proved the device had written nothing and
 was not corrupt; the archived baseline was being refused for its old save timestamp, and the freshly
 downloaded file uploaded first time. Every later attempt was built on a same-day download for that
-reason. The one time the message followed the "Resetting VE.Bus products" dialog (v4, and System C
+reason. (Correction: the fresh download did carry grid-code words 190/191 the device had written during the
+attempt, and the stamp is not the gate, tests/test_timestamp_not_a_gate.py; the cause of the refusal is Unknown,
+docs/ERRORS.md.) The one time the message followed the "Resetting VE.Bus products" dialog (v4, and System C
 07-20) it came at the commit of a real install and may well be the grid-code meaning; we cannot tell
 the two apart from the message alone. docs/ERRORS.md has the decision rule.
 
@@ -191,7 +196,7 @@ the two apart from the message alone. docs/ERRORS.md has the decision rule.
 |---|---|---|
 | A. Clean reject (mk2vsc-47, mk2vsc-49) | wrong pointer, wrong block length, wrong block order, mixed forms, or a healthy file while the GX had a serial as "Unknown" | nothing |
 | B. Accept, then stub | device-form graft with correct records but bare install state (System B v4, System A v3) | 64-byte empty container per inverter, flags flipped, our records discarded |
-| C. Accept, half apply | a transplanted record with the grid-code state partly set (System C v3, System A v4) | "Resetting VE.Bus products", then mk2vsc-36; VE.Bus error 10 on System C, nothing on System A |
+| C. Accept, half apply | a transplanted record with the grid-code state partly set (System C v3, System A v4) | "Resetting VE.Bus products", then mk2vsc-36; VE.Bus error 10 on System C; on System A grid-code words 190/191 written, no assistant stored |
 | D. Accept, store, never start | records + full install state, device form (System A v7, System D) or upload form (System A upload-form v2) | everything, byte-perfect and stable across cold boot; system Off, connecting, no error |
 | E. Removal accepted, running program corrupt | the ESS block truncated back to bare with correct framing (System C 07-20) | file unchanged; VE.Bus error 6 until baseline re-upload and reboot |
 
@@ -222,7 +227,7 @@ variants if the first does not start.
 runtime-state diff between a running system and a non-starter, the only discriminator we could not
 falsify was battery data on the CAN bus. Both runners (System C, System B) had a live BMS. System A's CAN bus
 had been physically broken since 07-20 (0 RX packets, error-passive transmitter, no 120 ohm
-termination fixed until later) and System D has no BMS connected. Both non-starters sat at
+termination fixed until later) and System D had no BMS connected then. Both non-starters sat at
 `SwitchoverInfo/Connecting = 1`, `VebusMainState = 2`, zero errors, on grid, with the assistant
 advertised. Falsified as the cause: the file bytes (stable across cold boot), RunWithoutGridMeter
 (fixed, no change), DVCC on or off (System D runs DVCC off and still would not start), every restart
@@ -236,12 +241,13 @@ with the 704 record) on every system including the GUI export, so they are not p
 What remains unexplained is the u16 immediately after the record (`40 00` device, `0a 00` GUI export)
 and the final byte (`ff` device, `00` GUI export), which our upload-form v2 carried in the GUI form and
 our device-form grafts carried in the device form. Neither started. (`mk2vsc assistant` and `mk2vsc.upload_form`
-writes the GUI form.) Status: open, low prior. Test: a
+writes the GUI form.) The four bytes are the program checksum (2026-10-24, docs/ASSISTANTS.md 1), and every graft
+carried the correct one (`tests/test_program_checksum.py`), so they do not explain the non-start. Status: open, low prior. Test: a
 second GUI export from a different system to see whether `0a 00` is constant.
 
-**H5. Something in BareSettingInfo or the record body encodes identity.** BareSettingInfo is
-byte-identical in every file, including files from different systems, so it cannot carry identity. The
-record bodies are byte-identical across systems. Status: no evidence either way; nothing left in the
+**H5. Something in BareSettingInfo or the record body encodes identity.** On Systems A to D,
+BareSettingInfo is byte-identical in every file, including files from different systems, so it cannot carry
+identity, and the record bodies are byte-identical across systems. Status: no evidence either way; nothing left in the
 file to carry it. If the device binds the assistant to something, it is outside the file.
 
 **H6. The GX-side ESS commissioning must be done first.** The two non-starters had the GX at "grid
@@ -300,15 +306,15 @@ None of this touches hardware.
   parameters (48.00 V is `c0 12`, 10 % is `0a 00`, 25 % would be `19 00`) and check whether they track
   the ESS settings shown on the GX of the same system at the time of the download. If they do, the body
   carries the wizard's answers and a by-file install must set them per system.
-- **The tail.** `0e 00 8e 01 15 00` and the two per-slot words; the `40 00` / `0a 00` and `ff` / `00`
-  differences between device and GUI form.
+- **The tail.** The four bytes after `0e 00 8e 01 15 00` are the program checksum (docs/ASSISTANTS.md 1). Open: the
+  `40 00` / `0a 00` and `ff` / `00` differences between device and GUI form.
 - **Other assistants.** A file with a different assistant (AC PV, generator start/stop, relay
   assistants) would show how the record length and body identify the assistant and whether every
   assistant writes the same install state.
-- **Other topologies.** A single-unit `.rvsc` or a three-phase `.rvms` with an assistant, as a device
-  download we may publish; a Quattro. The repository holds only synthetic files of those shapes.
-- **Another GUI export.** A second export from another system would settle whether BLOB12 and the tail
-  words are constants.
+- **Other topologies.** Systems F, G, H and I hold single-unit, three-phase and Quattro downloads; a Quattro
+  with an assistant is still wanted.
+- **Another GUI export.** BLOB12 is the same in every GUI export we hold (Systems C, E and F); whether the
+  `40 00` / `0a 00` and `ff` / `00` tail differences are constants is open.
 
 To contribute: open an issue with `mk2vsc census` output and what you observed on the GX; attach files only
 if asked. A failing claim test on your file is itself the finding.
@@ -341,7 +347,8 @@ Recovery, in order:
 
 ## 8. 2026-09-04: the cycle closed
 
-The experiment in section 5 was run, on System D, with the toolkit's own upload-form transform and no GUI.
+A variant of the section 5 experiment was run on System D, with the toolkit's own upload-form transform and no
+GUI: not the graft, but the system's own ESS download turned into upload form.
 A device download with ESS on both inverters, turned into upload form with no setting changed, was
 accepted; the immediate download failed with "Cannot find VE.Bus system" (the bus was re-enumerating), and
 ESS came back running. That separated the two device paths: device form is a settings write, upload form

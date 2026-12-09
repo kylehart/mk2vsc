@@ -17,7 +17,7 @@ More:
     mk2vsc diff      A B                 what differs between any two files, by inverter serial
     mk2vsc history   FILE...             dated change log mined from a folder of old downloads
     mk2vsc census    FILE...             the report to paste into an issue: does the format model hold on your file?
-    mk2vsc validate  FILE...             structure and checksums only
+    mk2vsc validate  FILE...             structure and checksums only (sections and assistant programs)
     mk2vsc fields                        the settings table with confidence levels and aliases
     mk2vsc experimental ...              assistant (ESS) injection experiments; read docs/ESS_INJECTION.md first
 
@@ -39,7 +39,7 @@ from .fields import FIELDS, ALIASES, lookup, CONFIRMED, HIGH
 from .writer import WriteRefused, untested_on_hardware, untested_notice
 from .diff import diff_files, render as render_diff
 from .qualify import Intent, qualify_file, render as render_qual
-from .assistants import parse_assistant_area, grid_code_words
+from .assistants import parse_assistant_area, grid_code_words, program_trailer
 from .history import load_snapshots, changes as history_changes, render as render_history
 from . import api, vsc
 
@@ -292,7 +292,19 @@ def cmd_validate(a):
                 print(f"{'OK ' if ok else 'BAD'} {p} {name}@0x{start:x} stored={stored:08x} computed={computed:08x}")
             if not ok:
                 rc = 1
-        if f.all_checksums_ok:
+        programs_ok = True
+        try:
+            units = unit_blocks(f) if kind != "vsc" else []
+        except RvmsParseError:
+            units = []      # the layout is the reader's to refuse elsewhere; validate reports what it can check
+        for u in units:
+            prog = program_trailer(u.assistant_area)
+            if prog and (not prog["ok"] or a.verbose):
+                print(f"{'OK ' if prog['ok'] else 'BAD'} {p} {u.serial} assistant program "
+                      f"stored={prog['stored']} computed={prog['computed']}")
+            if prog and not prog["ok"]:
+                programs_ok, rc = False, 1
+        if f.all_checksums_ok and programs_ok:
             what = ".vsc, one unit" if kind == "vsc" else f"{len(f.unit_sections)} inverters"
             print(f"OK  {p}  ({len(f.sections)} sections, {what})")
     return rc

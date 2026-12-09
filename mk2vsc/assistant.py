@@ -20,6 +20,8 @@ the upload dialog may end in "Error 1303" although the device completed.  Judge 
 download and the GX's assistant list, never by the dialog.
 
 What is proven: removing ESS, and reinstalling ESS from a download of the SAME system that had it.
+A reinstall refuses a source whose assistant program checksum is stale: a stale checksum stopped the
+inverters with VE.Bus error 6 (docs/ASSISTANTS.md sections 1 and 4).
 What is not: installing an assistant on a system that never had one (the records would have to come
 from another system, together with the settings a GUI install normalises; see ``mk2vsc.experimental``).
 """
@@ -31,6 +33,7 @@ from typing import Optional
 from .sections import RvmsFile, SECTION_DATA
 from .units import unit_blocks, OFF_ASSISTANT_FLAG, ASSISTANT_FLAGS, split_phase_pair_refusal
 from .upload_form import to_upload_form, TransformRefused, blocks_last_refusal
+from .assistants import program_trailer
 
 GRID_CODE_WORDS = (81, 128, 190, 191)
 BUDGET_UPLOAD = 2812 - 4          # the upload-form free-space budget after settings 190/191 left the area
@@ -100,6 +103,11 @@ def reinstall_assistant(device_with_assistant: bytes, timestamp: Optional[int] =
         raise AssistantRefused(shape)
     if not all(u.assistant_flag in ASSISTANT_FLAGS for u in units):
         raise AssistantRefused("the source download must carry the assistant on every inverter")
+    for u in units:
+        prog = program_trailer(u.assistant_area)
+        if prog and not prog["ok"]:
+            raise AssistantRefused(f"{u.serial}: the assistant program checksum is stale (stored {prog['stored']}, "
+                                   f"computed {prog['computed']}); uploaded, it stops the inverters with VE.Bus error 6")
     try:
         return to_upload_form(device_with_assistant, timestamp=timestamp)
     except TransformRefused as e:

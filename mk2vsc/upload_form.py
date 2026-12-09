@@ -159,7 +159,7 @@ def _compact_no_reference(area: bytes) -> bytes:
         body = _strip_ff_runs(area[2: 2 + length])
         out += struct.pack("<H", len(body)) + body
         pos = 2 + length
-    # tail: device form is 0xff padding + `0e 00 8e 01 15 00 <4 slot bytes> ff 00 00`; the GUI writes
+    # tail: device form is 0xff padding + `0e 00 8e 01 15 00 <4-byte program checksum> ff 00 00`; the GUI writes
     # `ff <u16 free> 0a 00` + the same 10 trailer bytes + `00 00 00`, where free = 2812 - bytes used by the
     # compact records (observed on the installer's export and on the one transformed file the device accepted).
     tail = area[pos:]

@@ -41,10 +41,11 @@ built to do that, together with everything we learned about the file along the w
 ## What this is not
 
 * It does not upload anything. You upload through VRM, exactly as before.
-* It does not install an assistant on a system that never had one. It can remove an assistant and
-  reinstall one from an earlier download of the same system (`mk2vsc assistant`, docs/ASSISTANTS.md);
+* It does not install an assistant on a system that never had one. On a split-phase pair it can remove an
+  assistant and reinstall one from an earlier download of the same system (`mk2vsc assistant`, docs/ASSISTANTS.md);
   the graft for a first-time install stays under `mk2vsc.experimental`, gated and unproven.
-* It does not touch grid codes or the dealer password that protects them.
+* It does not set a grid code or handle the dealer password: the writer refuses the grid-code settings, and only
+  the gated `mk2vsc experimental graft` writes any of them (docs/SAFETY.md).
 * It is not affiliated with or endorsed by Victron Energy.
 
 ## Status and confidence
@@ -57,7 +58,7 @@ built to do that, together with everything we learned about the file along the w
 | Guarded writer (`mk2vsc edit`) | Proven live | Absorption, float and Virtual Switch thresholds written and read back on 4 systems, July to August 2026 |
 | By-serial diff (`mk2vsc diff`) | Proven | Consecutive downloads, including a pair whose blocks swapped position, classify as bookkeeping only |
 | Checker (`mk2vsc check`) | Proven | Reproduces the incident that motivated it (a rollback that reverted a charge-voltage fix) |
-| Assistant area | Read; remove and reinstall | Record structure and stub signature recognised; record bodies not understood. `mk2vsc assistant remove` and `reinstall` removed and re-installed ESS on one live system (2026-09-04), re-downloads matching byte for byte apart from bookkeeping |
+| Assistant area | Read; remove and reinstall | Record structure, stub signature and program checksum recognised (`validate` fails a stale checksum); record bodies not understood. `mk2vsc assistant remove` and `reinstall` removed and re-installed ESS on one live system (2026-09-04), re-downloads matching byte for byte apart from bookkeeping |
 | Upload-form (GUI export) files | Read only | Detected and decoded; the writer refuses them |
 | First-time ESS install (`mk2vsc experimental graft`) | Experimental, never ran | Grafts of another system's records stored but never started; the upload-form transform they rely on is now proven by `mk2vsc assistant` |
 
@@ -87,14 +88,15 @@ mk2vsc show download.rvms
 ```
 ```
 download.rvms: 5055 bytes, 2 inverter(s), form=device, checksums OK
-  HQ0000A0002: firmware 2729560, saved 2026-07-20T18:41:22+00:00, assistant: no assistant
+  HQ0000A0001: firmware 2729560, phase L1, unit 0, saved 2026-07-20T18:41:28+00:00, assistant: no assistant
     alignment OK (+0x059, 138/138 in range)
-  HQ0000A0001: firmware 2729560, saved 2026-07-20T18:41:28+00:00, assistant: no assistant
+  HQ0000A0002: firmware 2729560, phase L2 (split-phase), unit 1, saved 2026-07-20T18:41:36+00:00, assistant: no assistant
     alignment OK (+0x059, 138/138 in range)
   Charger
-    absorption_V        Absorption voltage       57.6 V    56 V   <- inverters differ
-    float_V             Float voltage            55.2 V    54 V   <- inverters differ
-    charge_current_A    Charge current             35 A    35 A
+    absorption_V                 UBatAbsorption                               56 V          57.6 V   <- inverters differ
+    float_V                      UBatFloat                                    54 V          55.2 V   <- inverters differ
+    charge_current_A             IBatBulk                                     35 A            35 A
+    charge_characteristic        Charge characteristic                      1 enum          3 enum   <- inverters differ
     ...
 ```
 
@@ -226,8 +228,8 @@ tool with it.
   and six systems contributed in mk2vsc-70 (two-phase, single-unit, three-phase of three and six units, a
   Quattro split-phase pair; 230 V and 120 V; format 1.30 and 1.33). Files from other systems that we may not publish (single
   units, a parallel pair, three-phase systems of three and six units; firmware families 19, 20, 26 and 27;
-  format versions 1.30 to 1.33; 12 V and 48 V; 120 V and 230 V) parse, validate, align and round-trip with
-  the same code; the aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.
+  format versions 1.30 to 1.33; 12 V and 48 V; 120 V and 230 V) parse, validate and round-trip with the same
+  code, and align on all but one (a value outside its schema range); the aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.
   No live upload of an edited single-unit or three-phase file has been made.
 * Read only: VEConfigure's local `.vsc` save and VE.Bus System Configurator's `.vms` (`mk2vsc show`,
   `validate`, `census`; docs/FORMAT.md 6), checked on one 12 V MultiPlus and the System Configurator's demo
@@ -238,12 +240,14 @@ tool with it.
 * A file whose `BareSettingInfo` or `BareSettingData` payload is shorter than the layout we read (another
   firmware or tool build) is refused as `SectionTooShort`, naming the section and the byte counts
   (docs/ERRORS.md); every file seen so far carries the 192-record schema.
-* About two thirds of the settings array is unnamed or named with low confidence. docs/FIELDS.md
-  lists what each value looks like even where we cannot say what it does.
+* 110 of the 192 settings are decoded at LOW or UNKNOWN confidence, most of them the grid-code parameter block
+  (129 to 189) and slots VEConfigure itself leaves undefined. docs/FIELDS.md lists what each value looks like even
+  where we cannot say what it does.
 * The assistant record bodies, the bytes after the schema records in BareSettingInfo and parts of the block header
   are not understood. docs/FORMAT.md keeps an explicit Observed / Inferred / Unknown list.
 * Installing an assistant on a system that never had one has not been done by file. Removal and
-  reinstall from the system's own earlier download have (docs/ASSISTANTS.md section 8).
+  reinstall from the system's own earlier download have (docs/ASSISTANTS.md section 8), and so has an edited
+  copy of a system's own ESS program, built outside this repository (docs/ASSISTANTS.md section 4).
 
 ## How to help
 
@@ -280,7 +284,8 @@ What this project took from each of them, and where it landed, is in [ACKNOWLEDG
   from the application binary. It decoded the same settings schema independently; we adopted its
   identifier table (MIT) for the `VEConfigure identifier` column in docs/FIELDS.md. It does not cover
   multi-unit `.rvms`, assistants, or editing. It reports no checksum on `.rvsc`; every real single-unit file
-  we have run (six, outside the repository, docs/QA.md) carries the same per-section word sum as `.rvms`.
+  we have run (System F's three in the corpus and six outside the repository, docs/QA.md) carries the same
+  per-section word sum as `.rvms`.
 * [xcellsior/ve-bus-programming](https://github.com/xcellsior/ve-bus-programming): the same settings
   over an MK3 cable, live, on Linux.
 

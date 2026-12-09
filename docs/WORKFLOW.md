@@ -17,9 +17,9 @@ including the parts that still need Windows.
 | `.rvms` | multiple inverters (parallel, split-phase, three-phase) | VE.Bus System Configurator |
 
 Both are produced and consumed by Remote VEConfigure on VRM, and both are the same container: one
-`BareSettingData` section per inverter behind the same header and schema (docs/FORMAT.md). Every file in our
-corpus is `.rvms` (two-inverter split-phase systems); `.rvsc` files and three-phase `.rvms` files from other
-systems parse with the same code (docs/QA.md). Victron's Remote VEConfigure manual calls both `.rvsc`. Venus OS
+`BareSettingData` section per inverter behind the same header and schema (docs/FORMAT.md). Our own Systems A
+to D are two-inverter split-phase `.rvms`; the corpus also holds a contributed single-unit `.rvsc` and
+three-phase `.rvms` files, read by the same code (docs/FIXTURES.md, docs/QA.md). Victron's Remote VEConfigure manual calls both `.rvsc`. Venus OS
 3.60+ writes the same file to `/data/conf/` on the GX as its VE.Bus backup (docs/QA.md, offline checks).
 
 ## Download
@@ -56,21 +56,23 @@ wrong.
 2. Dialogs you will see:
    - "Success. The system has been configured." The device accepted the bytes. It is not proof the
      settings are what you intended; re-download and check (Rule 4 in docs/CHANGE_CONTROL.md).
-   - "Resetting VE.Bus products" with a long progress bar. A real assistant install or removal is
-     happening on the device; it takes one to five minutes, the inverters are off for the reset, and
-     the dialog often ends in "Error 1303" although the device completed. This is the device's normal
-     behaviour for an assistant change from any source, VEConfigure's GUI included. Settings-only
-     uploads do not show this. If you see it after uploading a settings-only edit, stop and investigate
-     before doing anything else.
+   - "Resetting VE.Bus products" with a long progress bar. The device is running its reset procedure:
+     for an assistant install or removal, and also for a settings-only file it partly refuses (a register
+     outside its range, which it drops, issue #47; a changed grid-code word, issue #49). It takes one to
+     five minutes, the inverters are off for the reset, and the dialog often ends in "Error 1303" although
+     the device completed. For an assistant change this is the device's normal behaviour from any source,
+     VEConfigure's GUI included. An in-range settings edit has never shown it: if you see it after
+     uploading one, stop and investigate before doing anything else.
    - "Error 1303, VRM connection stopped responding." The tunnel between the portal and the GX
      timed out. The device may still be working. Wait, watch the VRM device page, then re-download.
    - "Error 1391, installation already executing another request." A write is still in progress on
      the device. Wait.
-   - `mk2vsc-36`, `mk2vsc-47`, `mk2vsc-49`: the device refused the file and applied none of its settings.
+   - `mk2vsc-36`, `mk2vsc-47`, `mk2vsc-49`: the device refused the file. Refused before a reset, nothing
+     is written; an mk2vsc-36 at the end of a "Resetting VE.Bus products" run has left a partial write.
      See docs/ERRORS.md. Every mk2vsc-36 on a settings-only upload in our record was an archived file,
      and a fresh download was accepted each time; download fresh and rebuild.
-3. A settings-only upload (what `mk2vsc edit` produces) does not reset the VE.Bus and does not
-   interrupt the inverters. We have applied such uploads to occupied buildings without any
+3. An in-range settings-only upload (what `mk2vsc edit` produces without `--allow-out-of-range`) has not
+   reset the VE.Bus or interrupted the inverters in our record. We have applied such uploads to occupied buildings without any
    observable effect on loads. Assistant changes do reset the VE.Bus, and the inverters go off for
    the duration.
 
@@ -79,13 +81,15 @@ wrong.
 Be clear about this before choosing the toolkit for a job:
 
 - Installing an assistant on a system that never had one, or reconfiguring an assistant's own settings.
-  Removing an assistant and reinstalling it from an earlier download of the same system work by file
-  (`mk2vsc assistant`, docs/ASSISTANTS.md section 8); both reset the VE.Bus.
+  Removing an assistant and reinstalling it from an earlier download of the same system work by file on a
+  split-phase pair (`mk2vsc assistant`, docs/ASSISTANTS.md section 8); both reset the VE.Bus.
 - Setting or changing the grid code. This requires the dealer password, entered in VEConfigure. The
-  toolkit reads the grid-code flag (setting 81) and does not write it.
+  toolkit reads the grid code (setting 81, the standard's number) and never writes it; on a block with a named
+  code it also refuses settings 5, 44 to 47 and 62 (docs/SAFETY.md).
 - Anything that is not one of the 192 u16 values in the settings array, or is in the array but is
-  not yet identified (docs/FIELDS.md). You can edit an unidentified value with an explicit override,
-  but you are then the first person to try that offset on hardware.
+  not yet identified (docs/FIELDS.md). `--allow-unverified` lets `mk2vsc edit` write an unidentified value,
+  and you are then the first person to try that offset on hardware; it does not unlock the grid-code
+  settings (81, 128 to 191) or the flag registers.
 
 Everything else that we have needed day to day (charge voltages, Virtual Switch thresholds,
 input current limit, DC low cutoff) is in the array and is a file edit.

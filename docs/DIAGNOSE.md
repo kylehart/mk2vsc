@@ -15,7 +15,7 @@ mk2vsc diagnose download.rvms
 mk2vsc diagnose download.rvms --assume chemistry=lithium
 mk2vsc diagnose download.rvms --fix --accept D1:HQ0000A0002
 mk2vsc diagnose download.rvms --fix --accept D1:HQ0000C0001 --set absorption=56.8 float=54.0 low_shutdown=48.0
-mk2vsc diagnose download.rvms --sheet --accept D2 --copy-from HQ0000A0001
+mk2vsc diagnose download.rvms --sheet --accept D2 --copy-from HQ0000A0001 --assume shared_battery=yes
 mk2vsc diagnose download.rvms --json
 ```
 
@@ -60,16 +60,16 @@ device-form files of Systems A to D (82 files, 164 blocks); the counts below are
 | id | Finding | Signature | Severity | Evidence class | Corpus hits | Fix |
 |---|---|---|---|---|---|---|
 | D1 | Lead-acid factory profile on a lithium bank | Lithium chemistry (stated or inferred) and two or more of: LithiumBattery flag clear; absorption or float at the schema minimum or at the lead-acid schema default; flags0 bit 11 set; charge curve 3 (adaptive + BatterySafe); low-voltage shutdown at the schema default; capacity 0 Ah; VS return at the schema default | BLOCKS when absorption sits at the schema minimum (the bank is never charged), else DEGRADES | device-confirmed (talas9's 24 V case; three of eight fleet inverters) | 48 | copy the profile from the other inverter when it is clean (zero votes and the flag set; a one-vote block passes D1 but is never a source); else enter absorption, float and low-voltage shutdown; set the LithiumBattery flag; curve to 1. Storage mode (flags0 bit 11) is reported, not written: that bit is not yet qualified |
-| D2 | Paired inverters disagree on a shared battery | Different values on any CONFIRMED charger field, or a different LithiumBattery flag | DEGRADES | device-confirmed | 44 | copy from the one clean lithium block (zero D1 votes, flag set) unless lead-acid was stated; otherwise the user names the source (`--copy-from`). Conditional on `shared_battery` |
+| D2 | Paired inverters disagree on a shared battery | Different values on any CONFIRMED value field (settings 2, 3, 54 and 58: absorption, float and the two Virtual Switch voltages), or a different LithiumBattery flag | DEGRADES | device-confirmed | 44 | copy from the one clean lithium block (zero D1 votes, flag set) unless lead-acid was stated; otherwise the user names the source (`--copy-from`). Conditional on `shared_battery` |
 | C1 | Setpoint at the edge of its allowed range | `mk2vsc.limits.at_limits()`: a CONFIRMED/HIGH physical setting at its schema minimum or maximum when that limit is not the default; a current at its maximum (the unit's full rating) is not flagged | DEGRADES | inferred (heuristic after talas9/rvsc-tools) | 14 | enter the intended value |
 | V1 | Low-voltage shutdown at the lead-acid default | `dc_low_shutdown_V` equals the file's schema default (37.20 V on the 48 V model) with lithium chemistry | FRAGILE | inferred (fleet forensics: a blackout at 48.5 V while SOC read 39 %) | 18 | enter a floor for this battery |
 | V2 | Virtual Switch return threshold unreachable | VS in an ignore-AC mode (`vs_usage` 2, 3, 5 or 6; in relay or generator mode the threshold is inert), no assistant, and `vs_accept_battery_above_V` at or above `absorption_V` or at its schema default (64.00 V on the 48 V model) | FRAGILE | inferred (a 5.6-day pass-through episode) | 1 (System C unit 1, 2026-06-23: return 53.0 V above absorption 48.0 V; the factory blocks carry 64.0 V but sit in relay mode) | enter a return voltage below absorption |
-| E1 | Failed by-file assistant install (empty stub) | the `40 00 a7 fe` container signature in the assistant area | BLOCKS | device-confirmed (four corpus downloads) | 6 | by file only through `mk2vsc assistant reinstall` from an earlier download carrying the assistant (resets the VE.Bus); else VEConfigure. The writer refuses the file until then |
-| E2 | Assistant on some inverters but not others | records on some blocks, none on others | BLOCKS | device-confirmed (System C, 2026-07-17 to 07-20) | 10 | as E1; names the inverter that lacks it. Conditional on `ess_intended` |
+| E1 | Failed by-file assistant install (empty stub) | the `40 00 a7 fe` container signature in the assistant area | BLOCKS | device-confirmed (three corpus downloads) | 6 | on a split-phase pair, by file through `mk2vsc assistant reinstall` from an earlier download carrying the assistant (resets the VE.Bus); on any other shape, or without such a download, VEConfigure. The writer refuses the file until then |
+| E2 | Assistant on some inverters but not others | records on some blocks, none on others | BLOCKS | device-confirmed (System C, 2026-07-17 to 07-20) | 10 | as E1 (split-phase pairs only); names the inverter that lacks it. Conditional on `ess_intended` |
 | P3 | Upload-form file offered as device state | the 16-byte GUI export blob at +0x45 | INFO | device-confirmed | 7 files | none: diagnose a fresh device download |
 
 Every voltage in this table is the 48 V model's number; a rule reads the file's own schema default and
-range, so it holds on 12 V and 24 V units. No 12 V, 24 V or Quattro device file is in the corpus. The rules run
+range, so it holds on 12 V and 24 V units. No 12 V or 24 V device file is in the corpus; one Quattro (System I, 48 V) is. The rules run
 per block on any number of inverters: on a single-unit file D1, C1, V1, V2 and E1 run and the pair rules D2 and
 E2 are reported as not applicable (`not_applicable` in the report); on three-phase files every rule runs across
 all blocks (tests/test_topologies.py, on the synthetic fixtures). No finding on a single-unit or three-phase
@@ -77,8 +77,8 @@ file has been confirmed against a device.
 
 ## File status
 
-`diagnose` reports one of: `ok`, `unparseable`, `checksum_invalid`, `duplicate_serial`, `upload_form`,
-`no_schema`, `misaligned`. Rules run only on `ok`. A rule that compares inverters (D2, E2) needs two blocks; on
+`diagnose` reports one of: `ok`, `unparseable` (every file the reader refuses by name, a duplicated serial
+included; docs/ERRORS.md), `checksum_invalid`, `upload_form`, `no_schema`, `misaligned`. Rules run only on `ok`. A rule that compares inverters (D2, E2) needs two blocks; on
 a one-block file it does not run and `not_applicable` says why. The file extension changes nothing.
 
 `editable` says whether the writer would accept the file (checksums, device form, no stub, schema, nominal
@@ -120,23 +120,26 @@ honouring boxes that are ticked when the bit is clear.
 `mk2vsc.schema.nominal_voltage()` reads 12, 24 or 48 V from the absorption record's minimum in the file's
 own schema and refuses anything else. The writer scales the plausibility bounds of the DC battery settings
 (`fields.DC_VOLT_IDS`: absorption, float, low shutdown and restart, the VS thresholds, sustain) by nominal/48, so a
-24 V correction is accepted where it was refused before; AC settings such as the inverter output voltage keep
-their fixed bounds. Observed: 48 V on every corpus file. Inferred: 24
-and 12 V from the schema convention (talas9's 24 V unit reads absorption 24.00 to 32.00 V).
+24 V correction is in range; AC settings such as the inverter output voltage keep their fixed bounds. Observed:
+48 V on every download and GUI export in the corpus (Systems A to I). Inferred: 24 and 12 V from the schema
+convention (talas9's 24 V unit reads absorption 24.00 to 32.00 V).
 
 ## Bit-level writes
 
 `set_bits` sets or clears one bit of a flag register. The target bit must be inside the register's settable
 mask (the schema's `max` for a flag register); the whole-word range check is skipped because observed
-flags0 words (0x81f4 on every device block) exceed the 0x6ffc mask. Without an override only qualified bits
+flags0 words have bit 15 set (0x81f4, 0x89b4, 0x89f4, 0x81b4 and 0x817c on Systems A to D), outside the 0x6ffc
+mask. Without an override only qualified bits
 are written: a bit qualifies when the corpus or a device holds a before/after flip of exactly that bit,
 authored by VEConfigure or the device, on a system that subsequently ran, with no other bit of the register
 changing. Today that is the LithiumBattery bit (setting 60 bit 4), on System A unit 1's commissioning
-download. Flags0 bit 11 (three published meanings) and bit 8 (DisableAES) wait for such a flip.
+download. Flags0 bit 11 (storage mode: System E's VEConfigure chain flips exactly that bit, but in exported files,
+not on a system that then ran) and bit 8 (DisableAES) wait for such a flip.
 
 ## What Phase 0 has not done
 
-- No file from outside the four fixture systems has produced a finding confirmed in VEConfigure. That is the
-  exit criterion before the rules are treated as validated beyond this fleet.
+- No file from outside Systems A to D has produced a finding confirmed in VEConfigure; the findings on the
+  contributed files (Systems E to I) have not been checked there. That is the exit criterion before the rules
+  are treated as validated beyond this fleet.
 - Storage mode on lithium (C4), absorption above the module limit (C3), and the remaining catalogue rules
   wait for a fixture that exhibits them or for a qualified bit.

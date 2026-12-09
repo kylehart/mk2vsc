@@ -119,6 +119,12 @@ download, unmodified, was accepted first try. The "old configuration file" half 
 message was literal: the archived file carried a stale save timestamp. This is now Rule 2 of change
 control and the most useful thing in docs/ERRORS.md.
 
+Correction: two things in that paragraph were wrong. The fresh downloads carry grid-code words 190/191 =
+0xfff5/0xff00 where the baseline carried 0xffff, so the device had written those during the attempt
+(docs/ERRORS.md). And the save timestamp is not the gate: on 2026-09-04 System B accepted a file stamped before
+one it had just accepted (tests/test_timestamp_not_a_gate.py). What the device objects to is Unknown; downloading
+fresh stays Rule 2 because it has worked every time.
+
 Versions 5 through 7 hunted for "install state" bytes by diffing working installs against bare blocks.
 v7 stopped a 15-second off/fault cycle by normalising five header bytes, which showed internal
 consistency matters, but the system then sat stably Off, connecting, with no error. A cold boot from the
@@ -140,15 +146,15 @@ for six hours and the building was found without power; it was put on manual byp
 **Pattern and hypothesis.** GUI-authored files (System C, System B) load and run. Our byte-authored files
 (System A, System D) load, store byte-perfect, advertise the assistant, and never leave the connecting
 state. The only discriminator we could not falsify was live BMS data: the two runners had it, the two
-non-starters did not (System A's CAN bus had been physically dead since 2026-07-20, System D has no BMS
-connected). A loaded ESS assistant may gate system start on valid battery data. This is a hypothesis,
+non-starters did not (System A's CAN bus had been physically dead since 2026-07-20, System D had no BMS
+connected then). A loaded ESS assistant may gate system start on valid battery data. This is a hypothesis,
 not a finding.
 
 **End state, 2026-09-02.** The installer performed GUI sessions on the remaining systems. System A, with
 its CAN bus repaired and a third battery module installed, now runs ESS on both inverters with the
 charge profile corrected in the same session. That is consistent with the BMS hypothesis but does not
 test it: the assistant was GUI-authored. Whether a file built by our transform would have started on a
-healthy-BMS system remains untested. The transform and the graft ship under `mk2vsc.experimental`, gated
+healthy-BMS system remains untested. The graft ships under `mk2vsc.experimental` (the transform moved to `mk2vsc.upload_form` on 2026-09-04), gated
 and documented in docs/ESS_INJECTION.md, so that someone can run that test.
 
 ## 2026-08-19: the month-long regression
@@ -176,13 +182,17 @@ and it is easy to forget the second. The qualifier's agreement check exists for 
 Preparing this release, we asked where the two confirmed charge voltages sit relative to each other
 and to the block. Absorption is at +0x5d and float at +0x5f, and in the public MK2 protocol reference
 they are VE.Bus settings 2 and 3. If the block holds the settings as a flat u16 array starting at
-+0x59, setting n is at +0x59 + 2n. We checked the rest of the array against that reference across all
++0x59, setting n is at +0x59 + 2n. We checked the rest of the array against that reference across
 every block in the corpus: setting 5 reads 120 (these are 120 V inverters) on every device-form block, 6 reads 500
 (50.0 A input limit), 65 reads 190 or 196 (95 % or 98 %, exactly the reference's LiFePO4 example),
 81 reads 0 on bare blocks and 1 on grid-coded ones, 73 reads 63.00 V (a protection threshold we had
 seen in the alarm history). Several bytes we had chased for weeks as "install state" turned out to be
 ordinary settings: the byte at +0x5a that changed from 0x89 to 0x81 during GUI installs is the
 adaptive-charge bit of flags register 0; "+0xdb be vs c4" is SoC at bulk end, 95 % versus 98 %.
+
+Corrections to that paragraph, made later (CHANGELOG.md): 65 reads 85 %, its default, on the 19 blocks of
+Systems A and C with no battery capacity set; 81 is the grid code's number, not a flag (1 is "Other"); 73 is
+the inverter current limit during PowerAssist, 63.00 A; and the +0x5a bit is setting 0 bit 11, storage mode.
 
 The same pass retracted one of our five "confirmed" fields. The "Virtual Switch SoC threshold = 20 %"
 at +0x10a is the high byte of setting 88 (5200 = 0x1450, high byte 0x14 = 20) which reads 52.00 V on
@@ -228,6 +238,10 @@ issue #24 was mis-stated rather than answered. The lesson repeats the one from t
 itself: name a byte by its VE.Bus setting ID before giving it a meaning, and a value that fits two
 stories fits neither until a second observation separates them.
 
+Correction (November 2026): the files attached to issue #70 established what our files could not. 128's low
+byte is the grid code and its high byte counts grid-code saves; 191 carries the same count; 190 is the
+loss-of-mains detection (0xfff5 type B, 0xfff6 none). docs/FIELDS.md and CHANGELOG.md have the details.
+
 ## 2026-09-04: assistants by file
 
 Six uploads on System D, each on a fresh download and each verified by re-download, took the toolkit from
@@ -259,12 +273,44 @@ System D had taken the same reset procedure four times earlier that day with its
 Whether the word caused the outage, or the reset exposed how that system's GX is powered, is Unknown
 until the system is back and its download read.
 
+Answered on 2026-09-05 (issue #49). The device had stored the file, at commit as well: the next download held
+191 = 0xff00 on both inverters and every other byte as before. The inverters were in Fault with no VE.Bus error
+code and the AC output dead. The building's Wi-Fi, through which the GX reaches the network, is powered from that
+output, which explains the silence; the loads System A feeds were without power for about 17 hours, until someone
+on site switched them to bypass. That evening the pre-change download, uploaded unmodified, ended in "Success" with
+no reset, and the inverters were passing power through within two minutes. Inferred, not proven: an inconsistent
+128/191 pair holds the inverters in Fault.
+
 What was wrong did not depend on that answer. The August value came from a system with no assistant
 stored and ESS not running; on a live ESS system with a grid code, changing one half of a pair the
 VEConfigure names a validity check is not a settings test. The writer now refuses settings 81, 128, 129 to
 189, 190 and 191 outright, with no override (`fields.GRID_CODE_LOCKED`). The rule that came out of it: a
 test whose expected outcome is a refusal is still a write, and gets a change's approval, naming the
 register, the value, the system and the failure branch.
+
+## 2026-10-24: the program checksum
+
+The ESS assistant stops the inverters at a battery voltage that falls with the discharge current, its dynamic
+cut-off curve. On 2026-10-22 an outage on System C ended at 51.1 V at about 15 A with the BMS reporting 18 %. We
+lowered the curve from 52.00, 50.00, 49.20 and 48.00 V to 49.40, 48.00, 47.20 and 46.40 V at 0.005, 0.25, 0.75 and
+2 C, which meant editing the ESS program itself for the first time: 21 bytes of the 1152-byte record. The file was
+System C's fresh download in upload form with those bytes changed, built by a script outside this repository on
+`mk2vsc.upload_form`, and it passed `validate` and `check`.
+
+The device stored it byte for byte. The inverters restarted into VE.Bus error 6, state Off, and the loads System C
+feeds were without power for about 14 minutes, until the rollback prepared beforehand (`mk2vsc assistant reinstall`
+of the unmodified download) was uploaded; it ended in "Success" within a minute and the system was inverting again.
+
+What was wrong: the four bytes after `0e 00 8e 01 15 00` are a checksum over the program, and the edit left the old
+one in place. docs/ASSISTANTS.md called those bytes not understood. Our operator notes had ruled out a checksum on the
+evidence of the 2026-07-20 System C download, whose record body is not the program, so it could rule nothing out.
+That evening the checksum was reproduced on every record in the corpus but that one. With it recomputed, the same
+edit was stored and run on Systems B and A on 2026-10-25 and on Systems D and C on 2026-11-02, and on 2026-11-06 a
+planned outage on System A stopped at 48.94 V at 15.3 A, on the lowered curve, with 4 % left.
+
+What changed: `validate`, `check` and `assistant reinstall` fail a stale program checksum
+(`assistants.program_checksum`). The lesson: we had treated a region we could not explain as inert because the
+device had never objected to it, and a file that passes every check we have is only as safe as those checks.
 
 ## What remains open
 

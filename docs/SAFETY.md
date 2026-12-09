@@ -34,7 +34,11 @@ What we have done repeatedly on live systems without incident:
   for VEConfigure, so declining the file costs nothing but typing. Bit-level writes touch one qualified
   flag bit (the LithiumBattery bit); docs/DIAGNOSE.md says what qualifies a bit.
 
-Settings-only uploads did not reset the VE.Bus or interrupt loads on any of our uploads.
+In-range settings edits did not reset the VE.Bus or interrupt loads on any of our uploads. Two settings-only files
+did: one carrying a register above the device's own range (System D, 2026-09-04: the device dropped that register,
+wrote the rest and reset the bus; issue #47), and one that changed only grid-code word 191 (System A, the same day;
+see the grid-code section). `mk2vsc edit` refuses a value outside the device's range unless you pass
+`--allow-out-of-range`.
 
 All of those uploads were to split-phase pairs of 48 V, 120 V MultiPlus units on firmware 2729560, in files of
 format 1.33. The writer also edits files from other systems once every guard passes, because the change is the
@@ -53,11 +57,20 @@ device completed. None of that is specific to this toolkit: an assistant change 
 GUI and uploaded through VRM behaves the same way. Do it only with someone able to power-cycle the
 inverters, the battery well charged and the reinstall file ready before the removal.
 
+An edited copy of a system's own ESS program has been installed by file. An upload-form file of each system's fresh
+download, with the dynamic cut-off curve inside the program lowered and the program checksum recomputed, was stored
+and run on all four of Systems A to D (2026-10-25 and 2026-11-02), and a planned outage on System A then stopped on
+the lowered curve. The first such file, on System C on 2026-10-24, kept the old checksum: the device stored it byte
+for byte, the inverters restarted into VE.Bus error 6, and the output was dark for about 14 minutes until the
+unmodified program was reinstalled. `mk2vsc validate`, `mk2vsc check` and `mk2vsc assistant reinstall` fail a stale
+program checksum. mk2vsc does not edit assistant programs; those files were built outside this repository
+(docs/ASSISTANTS.md sections 1 and 4).
+
 Installing an assistant on a system that never had one (a graft of another system's records) is
 unproven, and the attempts produced: clean rejection before write (harmless); accepted then a 64-byte
 stub written and the payload discarded; accepted, install started, failed at the grid-code step with
 VE.Bus error 10 for about 17 minutes; accepted and stored byte-perfectly with the inverters never
-starting. A device-form removal attempt left a corrupt assistant program (VE.Bus error 6): device form
+starting. Those grafts carried correct program checksums, so the checksum does not explain them. A device-form removal attempt left a corrupt assistant program (VE.Bus error 6): device form
 is a settings write and cannot remove an assistant. docs/ASSISTANTS.md has the evidence table. The
 settings writer refuses to change block length, and the qualifier fails any file that carries the stub.
 
@@ -95,10 +108,11 @@ GUI export in the corpus except our never-started grafts (`tests/test_gridcode_w
 of them (`fields.GRID_CODE_LOCKED`) and there is no override flag. Observed: on 2026-09-04 a live
 System A, ESS running, grid code set, took a device-form file that changed only setting 191 from
 0x0101 to 0xff00 on both inverters; the file was not refused before the reset began, the dialog ran
-"Resetting VE.Bus products", and within ten seconds every data source on its GX went silent and stayed
-off VRM; three other systems on the same network path were unaffected. Whether the device refused the
-file at commit, and whether the word caused the outage, are Unknown until that system's next download
-is read (docs/HISTORY.md, 2026-09-04 evening). The lock does not wait for the answers.
+"Resetting VE.Bus products", and the device stored the word on both inverters and held them in Fault: the AC
+output was dead, and with it the Wi-Fi the GX reaches the network through, for about 17 hours, until someone on
+site switched the loads to bypass. Uploading the pre-change download unmodified brought the inverters back within
+two minutes ("Success", no reset). Inferred: the inconsistent 128/191 pair held them in Fault (issue #49;
+docs/HISTORY.md, 2026-09-04 evening).
 
 While a named grid code is selected (setting 81 above 1), VEConfigure also locks the settings its Grid tab governs:
 inverter output voltage (5), system frequency (62), and the AC input low and high disconnect and connect levels (44
@@ -119,8 +133,9 @@ system, and is the one path in the package that writes these words piecemeal.
 In the order we have found to work:
 
 1. Download a fresh file from the device and upload that file back, unmodified or with the minimal
-   edit. An archived baseline is rejected as "old configuration file" (mk2vsc-36) once the device
-   has saved anything newer. This alone recovered a system we had spent an afternoon believing was
+   edit. Archived files have been refused with mk2vsc-36, each time in the same session as a failed
+   install attempt; a fresh download of the same system was accepted every time (docs/ERRORS.md; the
+   cause is not established). This alone recovered a system we had spent an afternoon believing was
    grid-code-locked.
 2. If the portal shows an inverter as "Unknown" or the download is blocked (mk2vsc-62), reboot the
    GX device (Cerbo) and wait for the VE.Bus to re-enumerate. This fixed a run of mk2vsc-47 rejects.
@@ -144,7 +159,7 @@ In the order we have found to work:
 
 ## Things we got wrong, so you do not have to
 
-- We said "uploads do not interrupt the inverters", which was true for settings edits, and then
+- We said "uploads do not interrupt the inverters", which was true for our in-range settings edits, and then
   applied it to an assistant install, which resets the VE.Bus. Distinguish the two upload classes
   before every upload.
 - We treated a structurally valid file as a safe file. Two incidents proved that valid and
@@ -158,6 +173,10 @@ In the order we have found to work:
   intended values outside the file and check every upload against them.
 - We compared downloads by file position and saw dozens of spurious differences. Block order is not
   stable. Compare by serial.
+- We treated the bytes after the assistant record as inert because the device had never objected to them, edited
+  the program in front of them, and stopped System C's inverters with VE.Bus error 6. They were its checksum.
+  Bytes you cannot explain are not safe to leave stale.
 - We treated a word named "valid checker" as bookkeeping and changed one of the pair on a live system
-  to see whether the device would refuse the file. It did not refuse; it reset the bus and the GX went
-  dark. A test whose expected outcome is a refusal is still a write.
+  to see whether the device would refuse the file. It did not refuse: it reset the bus, stored the word
+  and held the inverters in Fault, and the loads were without power for 17 hours. A test whose expected
+  outcome is a refusal is still a write.

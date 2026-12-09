@@ -58,8 +58,9 @@ a directory holding a file the reader refuses.
   including 30 VEConfigure exports (docs/FIXTURES.md);
 - 18 `.vsc` and `.vms` files contributed in mk2vsc-70 as Systems K and L: one 12 V MultiPlus and VE.Bus System
   Configurator demo units. They are not downloads; tests/test_vsc.py reads them and the corpus tests do not.
-Three files are deliberately broken and listed in `tests/conftest.py` `KNOWN_BAD` with the reason:
-a file with deliberately stale checksums (a negative control for the validator).
+Three files are deliberately broken and listed in `tests/conftest.py` `KNOWN_BAD` with the reason: a file with
+deliberately stale checksums (a negative control for the validator), a 2026-07-21 graft whose pointer chain is
+broken (never uploaded), and a 2026-07-20 file whose last pointer lands inside the file (refused as mk2vsc-49).
 
 What the corpus does not cover, and therefore what the tests cannot promise:
 
@@ -175,7 +176,7 @@ for the checks in this page.
 
 ## The live-verification protocol we used
 
-For each of the four live uploads that established the writer:
+For each of the five live uploads of 2026-07-20 that established the writer:
 
 1. Fresh download into the change folder.
 2. Prepared file built with the writer; self-verification proved only the intended bytes and the
@@ -202,12 +203,12 @@ matching GUI screenshot.
 
 | area | status | evidence |
 |---|---|---|
-| Section grammar and checksum | proven | every section of all 92 unique files (115 counting archive duplicates); four live uploads accepted; byte-exact round trip on every fixture |
-| Settings array as VE.Bus setting IDs 0 to 191 | strong | absorption/float anchor IDs 2/3; IDs 5, 6, 65, 73, 81, 88 corroborate on every block; one firmware only |
-| Individual fields | mixed | all 192 IDs carry VEConfigure's identifier; decode confidence 4 CONFIRMED (written and read back live), 68 HIGH, 9 MEDIUM, 12 LOW, 99 UNKNOWN (reserved and grid-code slots, mostly 0 or 0xffff); docs/FIELDS.md lists each with its evidence |
-| Guarded writer | proven for its surface | edit-and-revert byte identity on every fixture; reproduces the archived prepared files; 4 live uploads |
+| Section grammar and checksum | proven | every section of the 125 well-formed corpus files and both parts of System J; the live uploads of July and September 2026 accepted (docs/HISTORY.md); byte-exact round trip on every fixture |
+| Settings array as VE.Bus setting IDs 0 to 191 | strong | absorption/float anchor IDs 2/3; IDs 5, 6, 65, 73, 81, 88 corroborate on every block of Systems A to D; the contributed systems read their own values (setting 5 at 230 V or 120 V) |
+| Individual fields | mixed | all 192 IDs carry VEConfigure's identifier; decode confidence 4 CONFIRMED (written and read back live), 68 HIGH, 10 MEDIUM, 11 LOW, 99 UNKNOWN (reserved and grid-code slots, mostly 0 or 0xffff); docs/FIELDS.md lists each with its evidence |
+| Guarded writer | proven for its surface | edit-and-revert byte identity on every fixture; reproduces the archived prepared files; the live uploads of July and September 2026 |
 | By-serial diff and bookkeeping model | proven | real consecutive downloads, including the swapped-order pair |
 | Qualifier | proven against its motivating incident | catches the 2026-08-14 rollback file (fixture); the 2026-08-21 one-inverter GUI write is the case the agreement check was written for, but we hold no fixture from that day |
-| Assistant records | read; remove and reinstall | record framing, sizes and the stub signature; `mk2vsc assistant` removed and reinstalled ESS on one live system (2026-09-04) with re-downloads verified; the record body and the 72-byte ESS tail are not understood |
-| First-time assistant install (graft) | experimental, gated | `mk2vsc.experimental` behind `--i-accept-the-risk`; reproduces every August 2026 attempt file byte-for-byte; the device stored them and no system started (docs/ESS_INJECTION.md) |
-| Grid code | not touched | flag read only; the dealer password is out of scope by policy |
+| Assistant records | read; remove and reinstall | record framing, sizes, the stub signature and the program checksum; `mk2vsc assistant` removed and reinstalled ESS on one live system (2026-09-04) with re-downloads verified; edited ESS programs, built outside this repository, were installed on Systems A to D (2026-10 and 2026-11, docs/ASSISTANTS.md 4); the record body is not understood |
+| First-time assistant install (graft) | experimental, gated | `mk2vsc.experimental` behind `--i-accept-the-risk`; reproduces three of the August 2026 attempt files byte-for-byte; the device stored them and no system started (docs/ESS_INJECTION.md) |
+| Grid code | read; never edited | setting 81 is the code's number; the writer refuses 81 and 128 to 191 with no override, and 5, 44 to 47 and 62 on a block with a named grid code; the dealer password is out of scope by policy |

@@ -17,7 +17,10 @@ archived files; a fresh download of the same system was accepted every time (see
 ## Remote VEConfigure upload errors (from the device's VE.Bus layer)
 
 The `mk2vsc-NN` codes come from the MK2/MK3 protocol layer that parses the uploaded file on the GX or
-inverter side, not from the VEConfigure program. They are verdicts on the bytes.
+inverter side, not from the VEConfigure program. They are verdicts on the bytes. Only mk2vsc-36, -47, -49 and -62
+are such codes; elsewhere in these docs mk2vsc-57 and mk2vsc-70 to -73 are issues in this repository
+(https://github.com/kylehart/mk2vsc/issues/70 for mk2vsc-70), and the issues numbered 36, 47, 49 and 62 are
+unrelated to the codes.
 
 ### mk2vsc-36  "Incorrect grid code password or old configuration file"
 
@@ -44,7 +47,7 @@ three increasing stamps), and on 2026-09-04 System B accepted the three-hour-old
 taken, and then `system_b_2026-09-04_prepared_ess_deviceform_1` (the `_2` content stamped 16:00, before a
 file it had just accepted). Neither was refused.
 
-**Cause: Unknown.** Two readings fit part of the record and neither fits all of it. (a) The first half of
+**Cause: Unknown.** Two readings were considered, and the record has since ruled out the first. (a) The first half of
 the message is literal and a device-form file whose grid-code words (81, 128, 190, 191) disagree with the
 device's is refused: every refused archived file above carried words that differed from the device's. But
 on 2026-08-14 System A accepted a device-form bare rollback while it held an ESS install
@@ -59,10 +62,12 @@ interrupted install: both refusals of archived files happened within the same se
 attempt that ended at commit or in error 10, and the 08-14 acceptance came a day later. Reading (a) was
 tested on 2026-09-04: a fresh System A device-form file with only setting 191 changed (0x0101 -> 0xff00,
 both inverters) was not refused before the reset began: the dialog ran "Resetting VE.Bus products" and
-ended in Error 1303 when the GX went offline (docs/HISTORY.md). Whether the device refused it at commit,
-as it did System A's v4 on 08-12, is Unknown until that system's next download. A 191-only mismatch is
-therefore not a pre-write gate, which rules out (a) as an up-front check; (a) as a commit-time check is
-untested. Reading (b) is untested (an archived file uploaded long after any install attempt).
+ended in Error 1303 when the GX went offline (docs/HISTORY.md). The next download (2026-09-05, issue #49) holds
+191 = 0xff00 on both inverters and every other byte as before: the device refused the file neither up front nor at
+commit. That evening the pre-change download, whose 191 then differed from the device's, was uploaded unmodified and
+accepted ("Success", no reset). A device-form file whose grid-code words differ from the device's is therefore not
+refused for that, which rules out (a). Reading (b) is untested (an archived file uploaded long after any install
+attempt).
 
 What to do: download fresh, rebuild your edit on that file, upload; a fresh download carries the device's
 current grid-code words. The writer refuses settings 81, 128, 129-189, 190 and 191 (`fields.GRID_CODE_LOCKED`). If the system is
@@ -128,10 +133,16 @@ retry, watch VRM for the inverters to reappear. Confidence: observed once.
 
 ### VE.Bus error 6  "DDC program error"
 
-The assistant program on an inverter is corrupt or inconsistent. *Observed* on System C 2026-07-20 after
-we uploaded a block with its assistant records truncated. The system dropped from ESS to pass-through
-and the inverter switched off; the stored file still showed the assistant present. Recovery: re-upload
-a fresh known-good file with the assistant intact, then reboot the GX. Confidence: observed.
+The assistant program on an inverter does not pass the inverter's check. *Observed* twice, both on System C.
+On 2026-10-24 an upload-form file carrying the system's own ESS program with 21 bytes edited and its program
+checksum left unchanged was stored byte for byte; the inverters restarted into error 6, state Off, output dark,
+with the GX still listing the assistant. On 2026-07-20 a device-form upload with the assistant records truncated
+ended the same way; the download taken afterwards still carried the assistant, with a record body that is not the
+program. `mk2vsc validate` fails a file whose program checksum is stale (docs/ASSISTANTS.md 1): run it on any file
+that carries an assistant before uploading it. Recovery: on 2026-10-24, `mk2vsc assistant reinstall` of the
+unmodified download taken before the change ended in "Success" within a minute and the system was inverting ten
+seconds later; on 2026-07-20, a re-upload of a known-good file with the assistant intact and a GX reboot.
+Confidence: observed.
 
 ### VE.Bus error 10  "System time synchronisation problem"
 
@@ -158,10 +169,14 @@ section 7. Confidence: observed; cause hypothesised.
 
 ### "Resetting VE.Bus products"
 
-An assistant install (or removal) is in progress. The inverters will stop, the VE.Bus resets, and the
-system may take 15 to 20 minutes to re-enumerate. This is what distinguishes a settings-only upload
-(no dialog, no interruption, inverters keep running) from a structure-changing one. Do not interrupt it.
-Confidence: observed on every assistant install we witnessed.
+The device is running its reset procedure. The inverters stop, the VE.Bus resets, and the system may take 15 to 20
+minutes to re-enumerate. Do not interrupt it. *Observed* on the assistant installs and removals of July to September
+2026, and on two kinds of settings-only file: one carrying a register outside the device's own range, which the
+device dropped while writing the rest (System D, 2026-09-04, issue #47), and one that changed only grid-code word 191
+(System A, 2026-09-04: stored, inverters in Fault until the previous file was uploaded, issue #49). An in-range
+settings edit has never shown it in our record. Its absence does not mean the inverters keep running: the edited
+ESS program installs of 2026-10-25 restarted them with no reset step in the dialog (docs/ASSISTANTS.md 4).
+Confidence: observed.
 
 ### "This assistant requires that 'switch as group' is enabled for all AC inputs"
 
@@ -256,14 +271,14 @@ files of Systems K and L.
 
 The file carries more than one `BareSettingInfo` (settings schema) section and their records (scale, offset,
 default, min, max) differ at the settings named. Nothing in an inverter block says which schema it follows
-(docs/FORMAT.md 1, mk2vsc-72), so mk2vsc does not pick one. `show`, `census`, `check`, `verify`, `edit`,
+(docs/FORMAT.md 1, issue #72, closed), so mk2vsc does not pick one. `show`, `census`, `check`, `verify`, `edit`,
 `diagnose` (status `unparseable`), `mk2vsc.load` and `decode_bytes` refuse the file with it; `validate` still
 reports the container and checksums. A file whose schemas have identical records is read, and `census` says it
 carries them. The class is `mk2vsc.ConflictingSchemas`, a `RvmsParseError`.
 
 Device state: nothing written; mk2vsc only read the file. What it means: a system whose units report different
 schemas; we have seen two schemas in one file only with identical records. What to do: run `mk2vsc validate` on
-it and attach the file to mk2vsc-72; a file with differing schemas is the evidence that would show how blocks
+it and open an issue with the file, citing issue #72; a file with differing schemas is the evidence that would show how blocks
 map to schemas. Confidence: the refusal is tested on a file built from a corpus download.
 
 ### NoInverterBlocks  "the file carries no BareSettingData section, so it holds no inverter's settings ..."
@@ -300,14 +315,14 @@ VRM. Confidence: the refusal is tested on a corpus download whose second block w
 | mk2vsc-62 | n/a | wait for re-enumeration | observed once |
 | Error 1303 | unknown | wait, download, diff | observed |
 | Error 1391 | in progress | wait | observed once |
-| VE.Bus error 6 | yes, corrupt program | fresh good file + GX reboot | observed |
+| VE.Bus error 6 | yes, a program that fails its check | `mk2vsc assistant reinstall` of the unmodified download; `validate` before any upload | observed |
 | VE.Bus error 10 | half-configured or benign | reboot until enumerated, then fresh upload | observed |
 | "Resetting VE.Bus products" | in progress | do not interrupt | observed |
 | "switch as group" | n/a | set grid code first | observed + documented |
 | "not all assistants configured" | n/a | finish the wizard | observed |
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
 | ConcatenatedConfigurations (mk2vsc) | no (read only) | download again after the firmware update | one example held |
-| ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
+| ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; open an issue with the file, citing issue #72 | two schemas seen in one file only with identical records |
 | DuplicateSerials (mk2vsc) | no (read only) | download again from VRM | every file held has one block per serial |
 | NoInverterBlocks (mk2vsc) | no (read only) | download again from VRM | no download held lacks a block |
 | SavedSettingsFile (mk2vsc) | no (read only) | `mk2vsc show` reads it; edit a VRM download instead | twelve `.vsc` files held |

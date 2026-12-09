@@ -31,7 +31,8 @@ Everything that matters is on GitHub, in the open:
   Inferred (the narrowest reading of the observations), or Unknown.
 - Every named setting in `mk2vsc/fields.py` carries a confidence level, the evidence for it, and the
   values observed in the corpus. Promotion requires new evidence that is committed with the change.
-- Every documented claim that can be checked is checked by `tests/test_claims.py` on every fixture. If
+- Every documented claim that can be checked is checked by a test in `tests/`: a format claim on every
+  well-formed fixture, a fact about Systems A to D on their files. If
   your file makes one of those tests fail, that is a finding, not a nuisance; please open an issue.
 - Numbers in the docs (file, block and test counts) are generated from the repository, not typed.
 
@@ -40,7 +41,7 @@ Everything that matters is on GitHub, in the open:
 - The library produces files. It never uploads. The decision to upload, and its consequences on a live
   battery system, are the operator's.
 - The guarded writer only makes length-preserving changes to settings with CONFIRMED or HIGH confidence
-  on device-form downloads, and proves that nothing else in the file moved. Assistant removal and
+  (others only with `--allow-unverified`; the grid-code settings never) on device-form downloads, and proves that nothing else in the file moved. Assistant removal and
   reinstall (`mk2vsc assistant`) produce upload-form files that reset the VE.Bus and are gated behind
   `--resets-the-vebus`. Installing an assistant on a system that never had one is in
   `mk2vsc/experimental/`, behind `--i-accept-the-risk`, with its full history in docs/ESS_INJECTION.md.
@@ -49,8 +50,8 @@ Everything that matters is on GitHub, in the open:
 
 ## Privacy and what never ships
 
-The fixture corpus consists of real device files and therefore carries inverter serial numbers and save
-timestamps. It carries nothing else that identifies anyone: no VRM identifiers, no credentials, no
+The fixture corpus consists of real device files. It carries their save timestamps and inverter serials
+replaced by pseudonyms of the real shape (docs/FIXTURES.md). It carries nothing else that identifies anyone: no VRM identifiers, no credentials, no
 names. Installations are referred to by public aliases (System A to System D), never by the name of
 the property or building they serve. `tools/leakscan.sh` runs before every push. It checks for shapes that
 never belong here (real-format serials, VRM identifiers, credential names, email addresses, token formats)

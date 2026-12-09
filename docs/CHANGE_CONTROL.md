@@ -24,7 +24,7 @@ mk2vsc check  redownload.rvms --expect absorption=56.8 float=54.0
 
 `edit` never overwrites the download, so the download is your rollback. `verify` fails loudly if the
 device changed anything beyond pointers, timestamps and checksums. `check` fails if a value is not what
-you expect or if the two inverters disagree. The rest of this page is the discipline we use when several
+you expect or if the inverters disagree on a CONFIRMED setting, and warns on other differences. The rest of this page is the discipline we use when several
 systems, several people and months of history are involved.
 
 ## The folder pattern

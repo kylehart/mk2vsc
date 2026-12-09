@@ -39,10 +39,9 @@ docs/PRACTICES.md for the rules we follow.
 
 ## A note on what the fixtures disclose
 
-The fixtures carry the eight inverter serial numbers of our systems and their save timestamps. Victron
-and its dealers can resolve a serial to an installation; we chose to publish them because the files are
-useless as evidence without them. Nothing else identifying is in the files: no VRM identifiers, no
-credentials, no names.
+The fixtures carry pseudonymous inverter serials of the real shape (`HQ0000A0001` = System A, first inverter;
+`HQ00ANONnnn` on contributed files; docs/FIXTURES.md) and the save timestamps as downloaded. Nothing else
+identifying is in the files: no VRM identifiers, no credentials, no names.
 
 ## The three contributions we need most
 
@@ -54,21 +53,20 @@ VEConfigure tab that shows the setting and its value. One such pair pins a field
 only bytes that differ between the two downloads, other than the bookkeeping bytes, are the field.
 This is how the Virtual Switch thresholds in docs/FIELDS.md were confirmed. Pairs that change one of
 the fields currently marked MEDIUM, LOW or UNKNOWN are the most useful; pairs that touch the flag
-registers (settings 0 and 1) or the load-watt and time parameters of the Virtual Switch would close
-gaps we know about.
+registers (settings 0 and 1) or the load-watt parameters of the Virtual Switch would close gaps we know
+about.
 
 ### 2. Files from hardware we do not have
 
-Every file in the corpus is from a 48 V, 120 V MultiPlus-class inverter, firmware 2729560, format
-version 1.33, in a two-inverter split-phase pair. Files run locally from other systems (docs/QA.md,
-aggregate table) cover single units, a parallel pair and three-phase systems on four firmware families, but
-none of them may be published, so the repository still lacks device downloads of those shapes. We would
-like to see:
+The corpus holds our four 48 V, 120 V split-phase MultiPlus pairs and, contributed in issue #70, a 230 V
+two-phase pair, a single-unit `.rvsc`, three-phase systems of three and six units and a bare Quattro pair on
+format 1.30, all 48 V (docs/FIXTURES.md). Files run locally from other systems (docs/QA.md, aggregate table)
+cover a parallel pair and more firmware families but may not be published. We would like to see:
 
-* a single-unit `.rvsc` file and a three-phase `.rvms` that may be published (pseudonymised),
-* a Quattro (which has a second AC input and populates setting 49),
-* any firmware family or VEConfigure version not in docs/QA.md's table,
-* a 24 V system; a file with an assistant other than ESS.
+* a 12 V or 24 V download, or a parallel system,
+* a Quattro with an assistant,
+* any firmware family or format version not in docs/FIXTURES.md or docs/QA.md,
+* a file with an assistant other than ESS.
 
 Run `mk2vsc validate` and `mk2vsc census` on the file first. If validation fails, that is already a
 finding: it means the checksum model does not hold for your file, and we want to know. docs/donate.md is
@@ -121,10 +119,12 @@ Then add an entry to `fixtures/manifest.json`:
 | `blocks` | one entry per inverter: `serial`, `length` (block length in the name-start-to-next-name convention), `flag` (the byte at +0x36) |
 | `notes` | free text: what the file is and why it matters |
 
-`mk2vsc census <file>` prints the block lengths, flags, form and assistant kind you need for the entry.
+`mk2vsc census <file>` prints the flags, form and assistant kind for the entry. The manifest `length` is its
+`block N B` plus 2 for every block but the last (`UnitBlock.length`).
 `examples/gen_fixture_table.py` renders the manifest as the table in docs/FIXTURES.md.
 
-Run `pytest`. The tests in `tests/test_claims.py` check every documented claim against every fixture.
+Run `pytest`. The tests in `tests/` check format claims on every fixture and facts about Systems A to D on
+their files only.
 If one of them fails on your file, do not weaken the test: open an issue with the `mk2vsc census` output
 and, if you can share it, the file. A failing claim is the result we are looking for; it means the
 field table or the format description needs a revision, and the revision needs your file as evidence.

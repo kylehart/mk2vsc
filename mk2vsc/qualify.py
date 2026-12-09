@@ -30,6 +30,7 @@ from .fields import lookup, FIELDS, CONFIRMED, HIGH, fitted
 from .schema import schema_of
 from .align import check as align_check
 from .limits import at_limits
+from .assistants import program_trailer
 
 EPS = 0.005
 
@@ -94,6 +95,11 @@ def qualify_bytes(data: bytes, intent: Intent) -> Tuple[bool, List[Tuple[str, st
         if b"\x40\x00\xa7\xfe" in u.assistant_area:
             ok = False
             results.append(("FAIL", f"{u.serial}: empty assistant STUB present (failed by-file install signature)"))
+        prog = program_trailer(u.assistant_area)
+        if prog and not prog["ok"]:
+            ok = False
+            results.append(("FAIL", f"{u.serial}: assistant program checksum stale (stored {prog['stored']}, computed "
+                                    f"{prog['computed']}); a stale one stopped the inverters with VE.Bus error 6"))
 
     agree_names = [x.name for x in FIELDS if x.confidence in (CONFIRMED, HIGH) and x.bits is None]
     for extra in intent.agreement_fields or []:

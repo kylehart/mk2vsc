@@ -39,12 +39,12 @@ Two-inverter pairs vs. three-phase systems
 ------------------------------------------
 The comparison is written for N >= 2 blocks so that a three-phase file is checked rather than
 refused: every setting is compared across all units, and a difference is reported with every
-unit's value.  **Only pairs have been exercised against real hardware.**  Every fixture in this
-repository holds exactly two inverter blocks, and no three-phase system has been read, written or
-verified with this tool.  For N > 2 the exception list is assumed to hold unchanged (it is a
+unit's value.  **Only pairs have been exercised against real hardware.**  The three-phase downloads of
+Systems G and H are compared in the corpus tests, but no file for three or more units has been written or
+uploaded with this tool.  For N > 2 the exception list is assumed to hold unchanged (it is a
 property of the setting, not of the unit count), but that is an assumption, not an observation.
 Treat N > 2 as unsupported: the code path exists so it fails loudly rather than silently, and the
-tests cover it only with synthetic files built by duplicating a real block.
+tests cover it with those two downloads and with synthetic files built by duplicating a real block.
 
 Honest limits
 -------------
@@ -53,7 +53,7 @@ Honest limits
   setting is not a reason to stay quiet about the units disagreeing on it.
 * **"Expected" is not "correct".**  A grid-code difference is expected per Victron's documentation.
   This module does not claim the value itself is right.
-* **Virtual Switch bits also live in flag words.**  Settings 1, 60 and 62 carry VS-related bits
+* **Virtual Switch bits also live in flag words.**  Settings 1 and 60 carry VS-related bits
   alongside unrelated ones.  Those words are NOT on the exception list, so a legitimately per-unit
   VS configuration that differs only there is reported as a ``warning``.  The exception list is
   by whole register, deliberately: excusing a whole flag word would also excuse its non-VS bits.
