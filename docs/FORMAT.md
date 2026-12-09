@@ -424,11 +424,13 @@ records of the other systems are in docs/ASSISTANTS.md 2; System I's bare blocks
 is 2816 on every block of Systems A to H and 4096 on both blocks of the System I Quattro. **Inferred.** The u16 is a remaining-space counter over an
 assistant budget that depends on the model (2816 bytes on MultiPlus and MultiPlus-II, 4096 on this Quattro).
 
-**Observed.** On device-form ESS blocks the 72-byte tail is `ff` padding followed by
-`0e 00 8e 01 15 00 <4 bytes> ff 00 00`, where the 4 bytes follow the record slot, not the inverter or the
-system (`20 51 b8 4d` after every 1152-byte record, `76 c4 e8 db` after every 704-byte record, on every
-one of Systems A to D and in the GUI export too; other systems carry other bytes there, docs/ASSISTANTS.md 2). The upload form carries the same 13-byte trailer without
-the padding and ending `00 00 00`. **Unknown.** What any of it means.
+**Observed.** On device-form ESS blocks of Systems A to G the 72-byte tail is `ff` padding followed by
+`0e 00 <u16 assistant id> 15 00 <4 bytes> ff 00 00`. The 4 bytes are a checksum over the record body without its
+0xff padding and the trailer (docs/ASSISTANTS.md 1, `assistants.program_checksum`). Blocks that carry the same body
+carry the same 4 bytes: `20 51 b8 4d` after every 1152-byte record and `76 c4 e8 db` after every 704-byte record of
+Systems A to D, in the GUI export too. The upload form carries the same 10 bytes from `0e 00` through the checksum,
+then `00 00 00`. **Inferred.** The u16 is the assistant id the GX reports (docs/ASSISTANTS.md 2). **Unknown.** The
+closing `ff 00 00` / `00 00 00`.
 
 **Observed.** The 1152-byte body is byte-identical across Systems A to D, and so is the 704-byte body. Other systems carry other lengths and bodies
 (docs/ASSISTANTS.md 2).

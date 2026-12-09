@@ -37,8 +37,25 @@ and a save count, `f5 ff` + 0x0001 to 0x0301 on Systems A to D; see docs/FIELDS.
 
 The free-space counter is 2816 (0x0b00) minus the body length on every bare, container and stub block
 of Systems A to H, and 4096 (0x1000) minus the body length on the two bare blocks of the System I Quattro.
-On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold; the
-72-byte ESS tail (mostly 0xff, then `0e 00 8e 01 15 00 76 c4 e8 db ff 00 00`) is **not understood**.
+On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold. There the tail carries an id
+trailer and the program checksum (Observed, `tests/test_program_checksum.py`):
+
+    tail   := 0xff padding | 0e 00 | u16 assistant id | 15 00 | checksum(4) | ff 00 00   (ESS, device form)
+
+That tail is 72 bytes after every record of Systems A to G (59 bytes of padding). System H's device form and every
+upload-form file carry an 18-byte tail ending in the same trailer and checksum and then `00 00 00`.
+
+The checksum is a complement word sum over the program. Take the record body without its trailing 0xff bytes and pad
+it with 0xff to a multiple of 4 bytes; append the trailer `0e 00 <id> 15 00`, padded in front with 0xff to a multiple
+of 4 (`ff ff 0e 00 8e 01 15 00`); read the result as little-endian u32 words. The checksum is -(sum of the words +
+their number + 1) mod 2^32, stored little-endian (`assistants.program_checksum`). Because the padding is stripped
+first, a record's device form and the GUI's compact upload form carry the same checksum, and blocks carrying the same
+body carry the same checksum (`20 51 b8 4d` after the 1152-byte record of Systems A to D, `76 c4 e8 db` after the
+704-byte one). It holds on every record in the corpus, for every record length and for ids 0x018e, 0x0190 and 0x018d,
+except one: the 2026-07-20 System C download taken after a removal attempt ended in VE.Bus error 6, whose record body
+is not the program (section 5). A program uploaded with a checksum that did not match its body was stored, and the
+inverters restarted into VE.Bus error 6 (section 4). `mk2vsc validate` and `mk2vsc check` fail such a file,
+and `mk2vsc assistant reinstall` refuses it as a source. The closing `ff 00 00` is not understood.
 
 ## 2. The ESS records (CONFIRMED on Systems A to D)
 
@@ -60,14 +77,15 @@ On the other ESS systems (mk2vsc-70) the records differ (`tests/test_assistants.
 
 | system | shape | records, by unit |
 |---|---|---|
-| E | two-phase pair, 230 V | 1152 on the L1 unit, 704 on the other; each body differs from System A's in 2 bytes; the 4 bytes after `0e 00 8e 01 15 00` in the tail differ from A's in 2 bytes after the 704-byte record and 1 after the 1152-byte one |
+| E | two-phase pair, 230 V | 1152 on the L1 unit, 704 on the other; each body differs from System A's in 2 bytes, and so the program checksums (section 1) differ from A's, in 2 bytes after the 704-byte record and 1 after the 1152-byte one |
 | F | single unit (MultiPlus-II) | 1088; the GUI export holds the same body without its last 6 bytes (`ff` padding), 1082 |
 | G | three-phase, one unit per phase | 1152 on L1, 704 on the other two; the bodies differ from System A's in 923 and 503 bytes, and the tail reads `0e 00 90 01 15 00` |
 | H | three-phase, two units per phase | 934 on the L1 phase master, 168 on the other two phase masters, 53 on each of the three other units; an 18-byte tail without the `ff` padding, reading `0e 00 8d 01 15 00` |
 
-So the record differs with the system, and the u16 after `0e 00` in the tail (0x018e on Systems A to F, 0x0190
-on G, 0x018d on H) differs with it. **Unknown.** What that u16 is; reading it as an assistant version is a
-guess. The transforms in section 8 take only the shape of Systems A to D.
+So the record differs with the system, and the u16 in the tail's id trailer (0x018e on Systems A to F, 0x0190
+on G, 0x018d on H) differs with it. **Inferred:** it is the assistant's identifier as the GX reports it: VRM lists
+the assistant on every inverter of Systems A to D as `18e` (operator records; not in the corpus). Whether the number
+names the assistant, its version or both is Unknown. The program checksum covers it (section 1). The transforms in section 8 take only the shape of Systems A to D.
 
 What the body is: entropy about 6.2 bits per byte, 8 % zero bytes, recurring two and three byte
 sequences at regular strides, and embedded parameter values (the bytes for 48.00 V and 10 % appear
@@ -211,7 +229,7 @@ What this toolkit still does not do:
 - The record body: compare the 704 and 1152 byte bodies across the fixtures (Systems A to E and G), and the
   other lengths of Systems F and H (section 2); locate the embedded parameters (48.00 V is `c0 12`, 10 % is `0a 00`) and see
   whether they track the ESS settings shown on the GX.
-- The 72-byte ESS tail and the `0e 00 8e 01 15 00 76 c4 e8 db` sequence.
+- What the id in the tail's trailer names (section 2), and the `ff 00 00` that closes the device-form ESS tail.
 - Assistant records on single-unit and three-phase systems: the container, checksum and block layout carry
   over (docs/FORMAT.md 3.1.1), and the files run outside the repository carry record lengths we have not seen
   (53 to 2048 bytes, one to three records per system); which assistant each length is, and how a three-phase

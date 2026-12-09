@@ -124,8 +124,9 @@ and `capacity_ah` lets you supply the right capacity.
 **The device-form tail.** After the record the device stores 0xff padding and a 13-byte trailer, 72
 bytes in all. The trailer is `0e 00 8e 01 15 00 <4 bytes> ff 00 00`. The four bytes are
 `20 51 b8 4d` on every slot-(00,00) block and `76 c4 e8 db` on every slot-(86,01) block, across all four
-systems and the installer's GUI export. They follow the role, not the inverter. What they mean is
-unknown.
+systems and the installer's GUI export. They follow the role, not the inverter. What they mean was
+unknown then; on 2026-10-24 they turned out to be the program's checksum, equal wherever the body is equal
+(docs/ASSISTANTS.md 1).
 
 **The upload form.** The installer's GUI export of the same configuration differs from the device
 download in four ways: a 16-byte blob at +0x45 (12 constant bytes `01 00 08 00 4a 39 81 80 4e 93 d7 0c`
@@ -236,7 +237,8 @@ with the 704 record) on every system including the GUI export, so they are not p
 What remains unexplained is the u16 immediately after the record (`40 00` device, `0a 00` GUI export)
 and the final byte (`ff` device, `00` GUI export), which our upload-form v2 carried in the GUI form and
 our device-form grafts carried in the device form. Neither started. (`mk2vsc assistant` and `mk2vsc.upload_form`
-writes the GUI form.) Status: open, low prior. Test: a
+writes the GUI form.) The four bytes are the program checksum (2026-10-24, docs/ASSISTANTS.md 1), and every graft
+carried the correct one (`tests/test_program_checksum.py`), so they do not explain the non-start. Status: open, low prior. Test: a
 second GUI export from a different system to see whether `0a 00` is constant.
 
 **H5. Something in BareSettingInfo or the record body encodes identity.** BareSettingInfo is
@@ -300,8 +302,8 @@ None of this touches hardware.
   parameters (48.00 V is `c0 12`, 10 % is `0a 00`, 25 % would be `19 00`) and check whether they track
   the ESS settings shown on the GX of the same system at the time of the download. If they do, the body
   carries the wizard's answers and a by-file install must set them per system.
-- **The tail.** `0e 00 8e 01 15 00` and the two per-slot words; the `40 00` / `0a 00` and `ff` / `00`
-  differences between device and GUI form.
+- **The tail.** The four bytes after `0e 00 8e 01 15 00` are the program checksum (docs/ASSISTANTS.md 1). Open: the
+  `40 00` / `0a 00` and `ff` / `00` differences between device and GUI form.
 - **Other assistants.** A file with a different assistant (AC PV, generator start/stop, relay
   assistants) would show how the record length and body identify the assistant and whether every
   assistant writes the same install state.
