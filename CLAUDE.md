@@ -54,6 +54,10 @@ of these rules is docs/PRACTICES.md; this file is the operational checklist.
   it refuses from `tools/leakscan.local`, which is gitignored (a linked worktree uses the main checkout's),
   and fails without it. Never copy those names into the repository, a commit message, an issue or a PR.
   `--generic-only` is for CI and contributors; on the maintainer's machine a missing list is fixed, not skipped.
+- One exception (Kyle, 2026-12-08): the maintainer's product, **Kapok Recover** and **kapokrecover.com**,
+  may be named and linked, for example to point at the browser Configurator. Those two phrases are `!` lines
+  in `tools/leakscan.local`, and only those exact phrases are allowed; every other name on the list, the
+  properties and buildings above all, still never ships.
 - Files from systems we are not entitled to publish. A file a contributor has attached publicly (a GitHub
   issue, pull request or discussion) may join the fixture corpus: the public attachment is enough (Kyle,
   2026-12-08). A file sent privately (email, docs/donate.md) needs the contributor's consent sentence.

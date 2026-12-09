@@ -57,7 +57,9 @@ never belong here (real-format serials, VRM identifiers, credential names, email
 and, on the maintainer's machine, for the names that must never be published. Those names are kept in an
 untracked local file (`tools/leakscan.local`), not in the script, since a list in a public file would publish
 them; without that file the scan fails. CI and contributors run `tools/leakscan.sh --generic-only`, which runs
-the shape checks alone. A file a contributor attaches publicly to an issue, pull
+the shape checks alone. One exception is allowed by name: the maintainer's product, Kapok Recover
+(kapokrecover.com), may be named and linked. The local file lists exactly those two phrases as allowed, and the
+scan still refuses every other private name. A file a contributor attaches publicly to an issue, pull
 request or discussion may be added to the fixture corpus: the public attachment is the permission. A file
 sent privately enters the corpus only with the contributor's written consent (docs/donate.md).
 
