@@ -359,6 +359,13 @@ BY_NAME: Dict[str, Field] = {f.name: f for f in FIELDS}
 # ``mk2vsc assistant remove/reinstall``, which write the four words as a set).
 GRID_CODE_LOCKED = frozenset({81, 128, 190, 191} | set(range(129, 190)))
 
+# The settings VEConfigure locks on its Grid tab while a named grid code is selected (setting 81 above 1): inverter
+# output voltage, system frequency, and the AC input low and high disconnect and connect levels.  The transfer-switch
+# options it also locks are flag bits, which the writer does not edit.  Reported by O1LER from VEConfigure
+# (mk2vsc-70); not seen by us.  With grid code 0 (none) or 1 (Other), every block of Systems A to D, they stay
+# editable.  The writer refuses them on a block whose grid code is above 1, with no override: the grid code governs them.
+GRID_TAB_LOCKED = frozenset({5, 44, 45, 46, 47, 62})
+
 EDITABLE = {f.name for f in FIELDS if f.confidence in (CONFIRMED, HIGH) and f.bits is None and f.id not in GRID_CODE_LOCKED}
 
 # Short aliases accepted everywhere a field name is (CLI, API).  Full names remain valid.
