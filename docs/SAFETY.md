@@ -36,6 +36,13 @@ What we have done repeatedly on live systems without incident:
 
 Settings-only uploads did not reset the VE.Bus or interrupt loads on any of our uploads.
 
+All of those uploads were to split-phase pairs of 48 V, 120 V MultiPlus units on firmware 2729560, in files of
+format 1.33. The writer also edits files from other systems once every guard passes, because the change is the
+same u16 write with recomputed checksums on every layout mk2vsc reads, and it verifies the byte diff the same way.
+No such file has been uploaded. `mk2vsc edit`, `mk2vsc diagnose --fix` and `Config.untested_on_hardware` say so,
+naming how the file differs (topology, firmware, format version, battery voltage, AC voltage). Treat such an edit
+as a first test: upload only where you can restore the system, and verify the re-download.
+
 ## Assistant changes: what works, what is unproven, what has broken live systems
 
 Removing an assistant, and reinstalling one from an earlier download of the same system, work by file

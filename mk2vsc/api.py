@@ -25,7 +25,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from .sections import RvmsFile
 from .units import UnitBlock, units_by_serial, check_layout, high_byte_note
 from .fields import lookup, Field, CONFIRMED, HIGH, MEDIUM, ALIASES, format_value, fitted, fields_of
-from .writer import set_settings, WriteRefused, Edit
+from .writer import set_settings, WriteRefused, Edit, untested_on_hardware
 from .diff import diff_bytes, FileDiff, render as render_diff
 from .qualify import Intent, qualify_bytes
 from .assistants import parse_assistant_area
@@ -143,6 +143,12 @@ class Config:
 
     def agree(self, key) -> bool:
         return len(set(self.value(key).values())) == 1
+
+    @property
+    def untested_on_hardware(self) -> List[str]:
+        """How this file differs from the systems every uploaded edit ran on (``writer.untested_on_hardware``);
+        empty for those.  Raises ``WriteRefused`` when the writer would refuse the file outright."""
+        return untested_on_hardware(self.data)
 
     # ----------------------------------------------------------------- editing
     def set(self, key, value, serial: Optional[str] = None, **kw) -> List[Edit]:

@@ -40,7 +40,8 @@ from __future__ import annotations
 from typing import Dict, Optional, Tuple
 
 from ..sections import RvmsFile, SECTION_DATA
-from ..units import unit_blocks, units_by_serial, UnitBlock, OFF_ASSISTANT_FLAG, BARE_FLAGS, ASSISTANT_FLAGS
+from ..units import (unit_blocks, units_by_serial, UnitBlock, OFF_ASSISTANT_FLAG, BARE_FLAGS, ASSISTANT_FLAGS,
+                     split_phase_pair_refusal)
 from ..assistants import parse_assistant_area
 from ..fields import BY_NAME
 
@@ -79,6 +80,9 @@ def graft(baseline: bytes, template: bytes, install_state: bool = False,
     _check(ft.all_checksums_ok, "template checksums invalid")
     bu, tu = unit_blocks(fb), unit_blocks(ft)
     _check(len(bu) == 2 and len(tu) == 2, "recipe is for two-inverter systems")
+    for which, blocks in (("baseline", bu), ("template", tu)):
+        shape = split_phase_pair_refusal(blocks)
+        _check(shape is None, f"{which}: {shape}")
     _check(all(u.assistant_flag in BARE_FLAGS for u in bu), "baseline already carries an assistant flag")
     _check(all(u.assistant_flag in ASSISTANT_FLAGS for u in tu), "template must have the assistant on both inverters")
     _check(not any(u.is_upload_form for u in bu + tu), "both inputs must be device-form downloads (no blob at +0x45)")
