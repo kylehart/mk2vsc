@@ -97,6 +97,27 @@ class ConflictingSchemas(RvmsParseError):
         return (ConflictingSchemas, (self.firmwares, self.settings))
 
 
+class ConcatenatedConfigurations(RvmsParseError):
+    """The file holds several complete configurations one after the other, each with its own magic header.
+
+    Raised by ``RvmsFile.parse`` when the section walk meets a second ``VEConfig setting section file`` header.
+    A VRM download made during a firmware update has this shape (mk2vsc-70).  mk2vsc reads one configuration per
+    file, so it refuses rather than read the first and drop the rest.  ``starts`` lists the offset of every
+    header in the file.
+    """
+
+    def __init__(self, starts: tuple):
+        self.starts = tuple(starts)
+        super().__init__(f"the file holds {len(self.starts)} configurations one after the other, each with its own "
+                         f"'VEConfig setting section file' header (at {', '.join(f'{s:#x}' for s in self.starts)}). "
+                         "A VRM download made during a firmware update has this shape. mk2vsc reads one configuration "
+                         "per file, so it refuses this one rather than read only the first; see docs/ERRORS.md, "
+                         "ConcatenatedConfigurations.")
+
+    def __reduce__(self):
+        return (ConcatenatedConfigurations, (self.starts,))
+
+
 def sum32_le(data: bytes, start: int = 0, end: Optional[int] = None) -> int:
     """Sum ``data[start:end]`` as 32-bit little-endian words modulo 2**32.
 
@@ -188,8 +209,11 @@ class RvmsFile:
         if data[2 : 2 + n] != MAGIC:
             raise RvmsParseError(f"bad magic: {data[2:2+n]!r}")
         pos = 2 + n
+        header = data[: 2 + n]
         sections: List[Section] = []
         while pos < len(data):
+            if data.startswith(header, pos):
+                raise ConcatenatedConfigurations(tuple(_headers_from(data, header, pos)))
             if pos + 2 > len(data):
                 raise RvmsParseError(f"truncated section prefix at {pos:#x}")
             nlen = struct.unpack_from("<H", data, pos)[0]
@@ -262,6 +286,15 @@ class RvmsFile:
     def fixed(self) -> "RvmsFile":
         """Same content with every checksum recomputed (pointers untouched)."""
         return self.rebuild()
+
+
+def _headers_from(data: bytes, header: bytes, second: int) -> List[int]:
+    """Offsets of the magic header: 0, the one the section walk met at ``second``, and any after it."""
+    out, pos = [0], second
+    while pos != -1:
+        out.append(pos)
+        pos = data.find(header, pos + len(header))
+    return out
 
 
 # ---------------------------------------------------------------------- forensic fallback

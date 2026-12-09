@@ -222,6 +222,19 @@ or tool build whose block header differs from every one we hold, so mk2vsc canno
 will not guess. What to do: run `mk2vsc validate` on it and open a "fixture wanted" issue with the message; a
 shared file names the layout for everyone. Confidence: the four checks are Observed on every block we hold.
 
+### ConcatenatedConfigurations  "the file holds N configurations one after the other ... (at 0x0, 0x...)"
+
+The file is several complete configurations joined end to end, each starting with its own
+`VEConfig setting section file` header. A VRM download made during a firmware update has this shape
+(docs/FORMAT.md 1, mk2vsc-70). mk2vsc reads one configuration per file, so every command, `validate` included,
+refuses the file rather than read the first configuration and drop the rest. The message lists the offset of each
+header. The class is `mk2vsc.ConcatenatedConfigurations`, a `RvmsParseError`.
+
+Device state: nothing written; mk2vsc only read the file. What to do: download the configuration again once the
+firmware update has finished. Each part, cut at a listed offset, is a complete file on the one example we hold;
+which part the device runs after the update is Unknown. Confidence: the refusal is tested on corpus downloads
+joined end to end.
+
 ### ConflictingSchemas  "the file carries N BareSettingInfo sections (firmware ...) whose records differ at setting(s) ..."
 
 The file carries more than one `BareSettingInfo` (settings schema) section and their records (scale, offset,
@@ -253,5 +266,6 @@ map to schemas. Confidence: the refusal is tested on a file built from a corpus 
 | "switch as group" | n/a | set grid code first | observed + documented |
 | "not all assistants configured" | n/a | finish the wizard | observed |
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
+| ConcatenatedConfigurations (mk2vsc) | no (read only) | download again after the firmware update | one example held |
 | ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
 | UnsupportedLayout (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | the four header checks observed on every block we hold |

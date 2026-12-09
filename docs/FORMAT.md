@@ -52,6 +52,12 @@ In every corpus file the sections appear in this order:
 | `BareSettingInfo` | 4001 bytes, byte-identical across all 88 files: the settings schema (scale, offset, default, min, max per setting) | 1 |
 | `BareSettingData` | one inverter's configuration | one per inverter (2 in every corpus file; 1, 3 and 6 in the synthetic files; 1 to 6 on the files run through `tools/validate_dir.py`) |
 
+**Observed** on one file outside the corpus, a VRM download made during a firmware update and attached to
+mk2vsc-70: two complete configurations one after the other, each with its own magic header, `Mk2vscInfo`,
+`BareSettingInfo` and `BareSettingData`, and with section pointers counted from the start of its own part (cut at
+the second header, both parts parse and every checksum holds). mk2vsc refuses such a file as
+`ConcatenatedConfigurations` (docs/ERRORS.md), naming where each configuration starts.
+
 **Observed** on one file outside the corpus, a three-unit download attached to mk2vsc-70: a second
 `BareSettingInfo` after the first block (`Mk2vscInfo, BareSettingInfo, BareSettingData, BareSettingInfo,
 BareSettingData, BareSettingData`), from firmware 2623570 where the first is from 2698570. The 192 records of the
