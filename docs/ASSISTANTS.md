@@ -52,9 +52,8 @@ set per inverter; on every GUI-authored install on Systems A to D they are equal
 the grid code; high byte 0 to 3, a count of grid-code saves: 0x0001, 0x0101, 0x0201, 0x0301), and the two inverters
 of a pair may carry different counts (Systems C and D) or the same (Systems A and B).
 
-Aligned by role, the 1152-byte body is byte-identical across System C, System B and System A. The 704-byte body
-differs by one byte across systems (a primary/secondary flag near the record start). So the payload is a
-fixed template chosen by role, not a program compiled per inverter. That observation was correct and
+Aligned by role, the 1152-byte body is byte-identical across Systems A to D, and so is the 704-byte body. So the
+payload is a fixed template chosen by role, not a program compiled per inverter. That observation was correct and
 still did not make transplanting work; see section 4.
 
 On the other ESS systems (mk2vsc-70) the records differ (`tests/test_assistants.py`):

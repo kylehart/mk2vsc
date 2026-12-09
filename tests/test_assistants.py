@@ -63,7 +63,7 @@ def test_systems_a_to_d_ess_downloads_have_704_and_1152_byte_records(home_files,
 
 
 def test_record_bodies_are_the_same_template_across_systems_a_to_d(home_files, manifest):
-    """On Systems A to D the 1152-byte body is byte-identical; the 704-byte body differs only in one flag byte.
+    """On Systems A to D the 1152-byte body is byte-identical, and so is the 704-byte body.
     The System E and System G records of the same lengths have other bodies (docs/ASSISTANTS.md 2)."""
     by_file = {e["file"]: e for e in manifest["entries"]}
     bodies = collections.defaultdict(set)
@@ -75,7 +75,7 @@ def test_record_bodies_are_the_same_template_across_systems_a_to_d(home_files, m
             for r in parse_assistant_area(u)["records"]:
                 bodies[r["length"]].add(r["body_sha8"])
     assert len(bodies[1152]) == 1, bodies
-    assert len(bodies[704]) <= 2, bodies
+    assert len(bodies[704]) == 1, bodies
 
 
 def test_stub_signature_detected(good_files, manifest):

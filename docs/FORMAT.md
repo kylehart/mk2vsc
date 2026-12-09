@@ -430,8 +430,7 @@ system (`20 51 b8 4d` after every 1152-byte record, `76 c4 e8 db` after every 70
 one of Systems A to D and in the GUI export too; other systems carry other bytes there, docs/ASSISTANTS.md 2). The upload form carries the same 13-byte trailer without
 the padding and ending `00 00 00`. **Unknown.** What any of it means.
 
-**Observed.** The 1152-byte body is byte-identical across Systems A to D; the 704-byte body differs between
-them in at most one byte (a primary/secondary flag). Other systems carry other lengths and bodies
+**Observed.** The 1152-byte body is byte-identical across Systems A to D, and so is the 704-byte body. Other systems carry other lengths and bodies
 (docs/ASSISTANTS.md 2).
 **Inferred.** The assistant payload is a program template chosen by VEConfigure for the installation type and
 its version, not something compiled per unit.
