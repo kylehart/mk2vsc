@@ -17,7 +17,10 @@ archived files; a fresh download of the same system was accepted every time (see
 ## Remote VEConfigure upload errors (from the device's VE.Bus layer)
 
 The `mk2vsc-NN` codes come from the MK2/MK3 protocol layer that parses the uploaded file on the GX or
-inverter side, not from the VEConfigure program. They are verdicts on the bytes.
+inverter side, not from the VEConfigure program. They are verdicts on the bytes. Only mk2vsc-36, -47, -49 and -62
+are such codes; elsewhere in these docs mk2vsc-57 and mk2vsc-70 to -73 are issues in this repository
+(https://github.com/kylehart/mk2vsc/issues/70 for mk2vsc-70), and the issues numbered 36, 47, 49 and 62 are
+unrelated to the codes.
 
 ### mk2vsc-36  "Incorrect grid code password or old configuration file"
 
@@ -268,14 +271,14 @@ files of Systems K and L.
 
 The file carries more than one `BareSettingInfo` (settings schema) section and their records (scale, offset,
 default, min, max) differ at the settings named. Nothing in an inverter block says which schema it follows
-(docs/FORMAT.md 1, mk2vsc-72), so mk2vsc does not pick one. `show`, `census`, `check`, `verify`, `edit`,
+(docs/FORMAT.md 1, issue #72, closed), so mk2vsc does not pick one. `show`, `census`, `check`, `verify`, `edit`,
 `diagnose` (status `unparseable`), `mk2vsc.load` and `decode_bytes` refuse the file with it; `validate` still
 reports the container and checksums. A file whose schemas have identical records is read, and `census` says it
 carries them. The class is `mk2vsc.ConflictingSchemas`, a `RvmsParseError`.
 
 Device state: nothing written; mk2vsc only read the file. What it means: a system whose units report different
 schemas; we have seen two schemas in one file only with identical records. What to do: run `mk2vsc validate` on
-it and attach the file to mk2vsc-72; a file with differing schemas is the evidence that would show how blocks
+it and open an issue with the file, citing issue #72; a file with differing schemas is the evidence that would show how blocks
 map to schemas. Confidence: the refusal is tested on a file built from a corpus download.
 
 ### NoInverterBlocks  "the file carries no BareSettingData section, so it holds no inverter's settings ..."
@@ -319,7 +322,7 @@ VRM. Confidence: the refusal is tested on a corpus download whose second block w
 | "not all assistants configured" | n/a | finish the wizard | observed |
 | SectionTooShort (mk2vsc) | no (read only) | `mk2vsc validate`; open a fixture-wanted issue with the message | layout observed on our corpus only |
 | ConcatenatedConfigurations (mk2vsc) | no (read only) | download again after the firmware update | one example held |
-| ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; attach the file to mk2vsc-72 | two schemas seen in one file only with identical records |
+| ConflictingSchemas (mk2vsc) | no (read only) | `mk2vsc validate`; open an issue with the file, citing issue #72 | two schemas seen in one file only with identical records |
 | DuplicateSerials (mk2vsc) | no (read only) | download again from VRM | every file held has one block per serial |
 | NoInverterBlocks (mk2vsc) | no (read only) | download again from VRM | no download held lacks a block |
 | SavedSettingsFile (mk2vsc) | no (read only) | `mk2vsc show` reads it; edit a VRM download instead | twelve `.vsc` files held |
