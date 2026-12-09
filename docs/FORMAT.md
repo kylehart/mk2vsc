@@ -284,13 +284,21 @@ on System G, and `02 02 3f` on System H's three phase masters with `ff ff 3f` on
 **Observed.** The high nibble is `e` or `f` on every format 1.33 block and `5` on both blocks of the format 1.30
 file (System I, bare). **Unknown.** What `5` means and what a 1.30 block with an assistant carries.
 
-**Observed.** `86` is not the only split-phase value: the System I Quattro's second unit carries `c6`.
-**Inferred** (O1LER, mk2vsc-70). The phase byte's low nibble is the unit's angle in 30° steps (`0` L1, `4` 120°, `6`
-180°, `8` 240°) and bits 6 and 7 are the phase mode set in System Configurator (bit 7 floating; bits 6 and 7 floating
-with return to the original phase), so `86` is the floating 180° leg and a fixed split-phase leg would read `06`. In
-the corpus the angle agrees with the three files named after theirs (System E at 120° and 240°, System I at 180°,
-`tests/test_claims.py`); the mode bits rest on the contributor's account and on two values (`86`, `c6`). `mk2vsc`
-labels `c6` as it does `86`.
+**Observed.** `86` is not the only split-phase value: the System I Quattro's second unit carries `c6`. The phase
+byte has two parts, as O1LER read it (mk2vsc-70):
+
+* **Angle.** The low nibble is the angle of the unit's phase in 30° steps: `0` L1, `4` 120°, `6` 180° (the split-phase
+  leg), `8` 240°. Observed on every block of Systems A to I against each system's topology: 0° and 180° on the
+  split-phase pairs (A to D, I), 0°, 120° and 240° on the three-phase systems (G, H), and on System E the 120° or
+  240° its files are named after (`tests/test_claims.py`); and on every `.vsc` of System L (`tests/test_vsc.py`).
+* **Mode.** Bits 7 and 6 are the phase mode set in System Configurator: none fixed, bit 7 floating, bits 7 and 6
+  floating with return to the original phase. Observed on System L, whose `.vms` files name the mode in their header
+  byte and whose `.vsc` files carry the matching bits on every unit but L1 (`tests/test_vsc.py`), and on System I,
+  whose `c6` file is named "floating with return". The L1 unit carries no mode bits (`00` in every mode).
+
+So `86`, on every split-phase block of Systems A to D, is the floating 180° leg, and a fixed split-phase leg reads `06`.
+The two-phase and three-phase systems E, G and H read fixed. `UnitBlock.phase_angle` and `phase_mode` read the two
+parts, and `decode` gives them; `mk2vsc` labels `c6` as it does `86`.
 
 The synthetic three-phase fixtures (`fixtures/synthetic/`) carry these byte patterns on cloned corpus blocks,
 so the decoding has a test in the repository; they are not evidence for the pattern, the files above are.

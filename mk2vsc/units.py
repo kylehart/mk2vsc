@@ -99,6 +99,7 @@ SPLIT_PHASE_PAIR_SLOTS = ((0x00, 0), (0x86, 1))
 # 06, 84 and 88 are seen only in the System Configurator demo files of System L (.vsc and .vms; mk2vsc/vsc.py).
 PHASE_LABELS = {0x00: "L1", 0x04: "L2", 0x08: "L3", 0x06: "L2 (split-phase)", 0x86: "L2 (split-phase)",
                 0xC6: "L2 (split-phase)", 0x84: "L2", 0x88: "L3"}
+PHASE_MODES = {0x00: "fixed", 0x80: "floating", 0xC0: "floating with return"}   # phase byte bits 7 and 6
 
 
 def split_phase_pair_refusal(units) -> Optional[str]:
@@ -308,6 +309,20 @@ class UnitBlock:
         return PHASE_LABELS.get(self.phase_byte, f"?0x{self.phase_byte:02x}")
 
     @property
+    def phase_angle(self) -> int:
+        """The angle of the unit's phase in degrees: the phase byte's low nibble in 30-degree steps (0 L1, 120, 180 the
+        split-phase leg, 240).  Observed on every block of Systems A to I (docs/FORMAT.md 3.1.1; O1LER, mk2vsc-70)."""
+        return (self.phase_byte & 0x0F) * 30
+
+    @property
+    def phase_mode(self) -> Optional[str]:
+        """The phase mode System Configurator sets, from the phase byte's bits 6 and 7: ``fixed``, ``floating`` or
+        ``floating with return``; ``None`` on an L1 unit, which carries no mode bits (docs/FORMAT.md 3.1.1)."""
+        if not self.phase_angle:
+            return None
+        return PHASE_MODES.get(self.phase_byte & 0xC0, f"?0x{self.phase_byte & 0xC0:02x}")
+
+    @property
     def phase_summary(self) -> str:
         """``L2, unit 1`` style text for reports: the phase label and the unit index, from +0x35 and +0x37."""
         return f"{self.phase_label}, unit {self.unit_index}"
@@ -379,6 +394,8 @@ class UnitBlock:
             "assistant_present": self.has_assistant_flag,
             "slot": self.slot,
             "phase": self.phase_label,
+            "phase_angle": self.phase_angle,
+            "phase_mode": self.phase_mode,
             "unit_index": self.unit_index,
             "firmware": self.firmware_version,
             "firmware_2": self.firmware_version_2,

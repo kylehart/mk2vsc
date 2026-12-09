@@ -349,3 +349,26 @@ def test_the_header_length_at_0x26_places_the_fields_after_it(good_files, manife
         if system[name] != "extra":
             seen[(u.u16(0x26), u.u8(0x2E + u.header_shift))].add(system[name])
     assert dict(seen) == {(6, 0x02): set("ABCDE"), (6, 0x2F): set("FGH"), (4, 0x03): {"I"}}, dict(seen)
+
+
+def test_the_phase_bytes_low_nibble_is_the_phase_angle_and_bits_6_7_the_mode(good_files, manifest):
+    """docs/FORMAT.md 3.1.1: the angles each system's topology implies, 30 degrees per step of the low nibble; System
+    E's files are named after their angle and System I's after its mode (the .vsc side is in tests/test_vsc.py)."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    split, three = {0, 180}, {0, 120, 240}
+    expected = {"A": split, "B": split, "C": split, "D": split, "F": {0}, "G": three, "H": three, "I": split}
+    modes = collections.defaultdict(set)
+    for name, data in good_files.items():
+        e = by_file[name]
+        if e["system"] == "extra" or e["origin"] not in ("download", "gui-export"):
+            continue
+        blocks = unit_blocks(RvmsFile.parse(data))
+        want = expected.get(e["system"]) or {0, 240 if "240" in e["contributed"] else 120}
+        assert {u.phase_angle for u in blocks} == want, (name, [hex(u.phase_byte) for u in blocks])
+        for u in blocks:
+            assert (u.phase_mode is None) == (u.phase_angle == 0), (name, u.serial)
+            if u.phase_mode:
+                modes[e["system"]].add(u.phase_mode)
+    assert dict(modes) == {"A": {"floating"}, "B": {"floating"}, "C": {"floating"}, "D": {"floating"},
+                           "E": {"fixed"}, "G": {"fixed"}, "H": {"fixed"}, "I": {"floating with return"}}, dict(modes)
+    assert "floating_with_return" in by_file[next(n for n in good_files if by_file[n]["system"] == "I")]["contributed"]

@@ -282,3 +282,15 @@ def test_show_validate_and_census_read_a_vsc_and_a_vms(capsys):
     text, ok = census_text(_read(K_TEST_B), "b.vsc")
     assert ok and "check byte WRONG" in text
     assert main(["show", "--json", v]) == 1
+
+
+def test_the_phase_bytes_low_nibble_is_the_angle_each_file_is_named_after(files):
+    """docs/FORMAT.md 3.1.1: 30 degrees per step of the low nibble, as on the downloads (tests/test_claims.py):
+    unit 1 at L1 (and System K's single unit), split-phase unit 2 at 180, three-phase units 2 and 3 at 120 and 240;
+    and the mode bits as the file names say, none on L1."""
+    for n, v in files.items():
+        name = os.path.basename(n)
+        angle = 180 if "split_unit2" in name else 120 if "3phase" in name and "unit2" in name else \
+            240 if "3phase" in name and "unit3" in name else 0
+        mode = 0xC0 if "floating_with_return" in name else 0x80 if "floating" in name else 0x00
+        assert ((v.group.phase_byte & 0x0F) * 30, v.group.phase_byte & 0xC0) == (angle, mode), (n, hex(v.group.phase_byte))
