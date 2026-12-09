@@ -54,7 +54,7 @@ across all 178 blocks of the well-formed files of Systems A to D gave values tha
 | 6 | 500 | AC input 1 current limit, /10 A | 50.0 A matches the installation |
 | 4 | 35 | charge current, A | one deliberate installer limit on all eight inverters |
 | 11, 12 | 4850, 200 | DC low shutdown 48.50 V, restart offset 2.00 V | a sane LFP floor and a 2 V restart band, fleet-wide |
-| 64, 65 | 200/300, 190/196 | battery capacity Ah; SoC at bulk end × 0.5 % | 2 and 3 battery modules of 100 Ah; the reference says "190 = 95 % for LiFePO4" |
+| 64, 65 | 200/300 with 190/196; 0 with 170 | battery capacity Ah; SoC at bulk end × 0.5 % | 2 and 3 battery modules of 100 Ah; the reference says "190 = 95 % for LiFePO4"; 170 (85 %) is the schema default, on the 19 blocks with no capacity set |
 | 73 | 6300 | a voltage threshold | 63.00 V is the DC over-voltage protection level in our alarm history |
 | 81 | 0 or 1 | the grid code: 0 none, 1 Other | 0 on every bare download, 1 on every GUI-authored ESS block |
 | 88 | 5200 | solar & wind priority voltage | its high byte, 0x14 = 20, sits at +0x10a; see the Virtual Switch section |
