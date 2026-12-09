@@ -144,7 +144,8 @@ def set_settings(data: bytes, changes: Iterable[Tuple[Optional[str], object, obj
         except ValueError as e:
             raise WriteRefused(str(e))
         if fld.scale == 1.0 and not fld.period and float(value) != float(fld.decode(new_raw)):
-            raise WriteRefused(f"{fld.name} is an integer field; {value} would be rounded to {fld.decode(new_raw)}")
+            kind = f"is stored in steps of {fld.multiplier} {fld.unit}" if fld.multiplier != 1 else "is an integer field"
+            raise WriteRefused(f"{fld.name} {kind}; {value} would be rounded to {fld.decode(new_raw)}")
         info = schema[fld.id]
         if not allow_out_of_range and not info.unused and not info.in_range(new_raw):
             raise WriteRefused(f"{fld.name}: raw {new_raw} is outside the device's own range {info.min}..{info.max} "

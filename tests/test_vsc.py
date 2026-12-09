@@ -18,6 +18,7 @@ import pytest
 from mk2vsc import vsc
 from mk2vsc.census import census_text
 from mk2vsc.cli import main
+from mk2vsc.fields import fitted
 from mk2vsc.schema import parse_schema
 from mk2vsc.sections import RvmsFile, RvmsParseError, UnsupportedLayout
 from mk2vsc.units import PHASE_LABELS
@@ -156,6 +157,24 @@ def test_datafile_values_are_the_decoded_settings_times_a_factor_fixed_per_setti
     k, l_ = files[K_SAVED], files["system_l/system_l_split_unit1_l1.vsc"]
     differ = {i for i in one if k.setting(i) != l_.setting(i)}
     assert differ == {2, 3, 4, 5, 6, 9, 10, 15, 16, 28, 50, 51, 52, 56, 65, 72, 73, 87, 128} | set(range(130, 150))
+
+
+def test_settings_7_to_9_decode_to_the_minutes_veconfigure_stores(files, capsys):
+    """docs/FIELDS.md 7 to 9: mk2vsc decodes the absorption times to minutes, raw x 15, x 360 and x 60, and in every
+    file VEConfigure wrote its DatafileSection holds those minutes (factor 1 above).  The decode is the one ``show``
+    prints, with the file's own schema; setting 9 is 1 h on System K and 8 h on the demo units."""
+    seen = set()
+    for n in WRITTEN_BY_VECONFIGURE:
+        v = files[n]
+        fields, stored = fitted(v.schema), dict(v.datafile)
+        for k in (7, 8, 9):
+            assert fields[k].decode(v.setting(k)) == stored[k], (n, k)
+            seen.add((k, v.setting(k), stored[k]))
+    assert seen == {(7, 4, 60), (8, 28, 10080), (9, 1, 60), (9, 8, 480)}
+    assert main(["show", os.path.join(FIXTURES, K_SAVED)]) == 0
+    rows = {line.split()[0]: " ".join(line.split()[-2:]) for line in capsys.readouterr().out.splitlines() if line.strip()}
+    assert [rows[n] for n in ("repeated_absorption_time_min", "repeated_absorption_interval_min",
+                              "max_absorption_time_min")] == ["60 min", "10080 min", "60 min"]
 
 
 def _differing_offsets(a: bytes, b: bytes):

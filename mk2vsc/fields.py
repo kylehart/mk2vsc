@@ -67,6 +67,8 @@ class Field:
     raw_offset: int = 0          # added to the raw value before scaling: the offset word of the Systems A to D schema;
                                  # fit() replaces it with each file's own for fields that follow_schema
     period: bool = False         # value = scale / raw (a period stored where a frequency is shown)
+    multiplier: int = 1          # value = (raw + raw_offset) x multiplier: the schema's positive scale, a step such as
+                                 # 15 minutes (settings 7 to 9)
     schema_mismatch: str = ""    # set by fit(): this file's schema record contradicts the fixed scale, so decode()
                                  # is unverified on this file and the writer refuses to encode it
 
@@ -90,11 +92,15 @@ class Field:
         if self.period:
             return round(self.scale / raw, 4) if raw else 0
         v = raw + self.raw_offset
+        if self.multiplier != 1:
+            return v * self.multiplier
         return v / self.scale if self.scale != 1.0 else v
 
     def encode(self, value) -> int:
         if self.period:
             raw = int(round(self.scale / value))
+        elif self.multiplier != 1:
+            raw = int(round(value / self.multiplier)) - self.raw_offset
         else:
             raw = int(round(value * self.scale)) - self.raw_offset
         if not 0 <= raw <= 0xFFFF:
@@ -171,13 +177,24 @@ FIELDS: List[Field] = [
        "AC input 1 current limit (the persistent value; the GX can override at runtime).",
        f"{MK2}: IMainsLimit (AC1), 0.1 A units; schema 1.0 to 100.0 A.", "500", "mk2", lo=0, hi=200),
     _f(7, "repeated_absorption_time_min", "Repeated Absorption Time", 1, "min", HIGH,
-       "Duration of the periodic re-absorption, in minutes (raw x 15).", f"{MK2}; schema scale 15, 1 to 96 (15 min to 24 h).",
-       "2, 4", "mk2"),
+       "Duration of the repeated absorption, in minutes, stored in 15-minute steps (raw x 15). VEConfigure shows hours "
+       "in 0.25 h steps.",
+       f"{MK2}; schema scale 15, 1 to 96 (15 min to 24 h). VEConfigure's DatafileSection holds raw x 15 in every .vsc "
+       "it wrote (Systems K and L, docs/FORMAT.md 6.1); the contributor's VEConfigure screens show hours (mk2vsc-70).",
+       "2, 4", "mk2", multiplier=15),
     _f(8, "repeated_absorption_interval_min", "Repeated Absorption Interval", 1, "min", HIGH,
-       "Interval between re-absorptions, in minutes (raw x 360, i.e. 6-hour steps; VEConfigure shows days = minutes / 1440).", f"{MK2}; schema scale 360, 1 to 180.",
-       "4, 28", "mk2"),
+       "Interval between repeated absorptions, in minutes, stored in 6-hour steps (raw x 360). VEConfigure shows days "
+       "in 0.25-day steps (minutes / 1440).",
+       f"{MK2}; schema scale 360, 1 to 180 (6 h to 45 days). VEConfigure's DatafileSection holds raw x 360 in every .vsc "
+       "it wrote (Systems K and L, docs/FORMAT.md 6.1); the contributor's VEConfigure screens show days (mk2vsc-70).",
+       "4, 28", "mk2", multiplier=360),
     _f(9, "max_absorption_time_min", "(Maximum) Absorption duration", 1, "min", HIGH,
-       "Maximum absorption time, in minutes (raw x 60).", f"{MK2}; schema scale 60, 1 to 24 h.", "1, 8", "mk2"),
+       "Maximum absorption time, in minutes, stored in 1-hour steps (raw x 60). VEConfigure shows hours.",
+       f"{MK2}; schema scale 60, 1 to 24 (1 to 24 h). VEConfigure's DatafileSection holds raw x 60 in every .vsc it "
+       "wrote (Systems K and L, docs/FORMAT.md 6.1); the contributor's VEConfigure screens show hours, and ticking "
+       "'Configured for VE.Bus BMS', which they report sets 1 h absorption, sets raw 1 (contributed pair 20->21, "
+       "mk2vsc-70).",
+       "1, 8", "mk2", multiplier=60),
     _f(10, "charge_characteristic", "Charge characteristic", 1, "enum", HIGH,
        "Charge curve: 1 = Fixed, 2 = Adaptive, 3 = Adaptive + BatterySafe (VEConfigure's option text). Our lithium systems read 1.",
        f"{MK2}; option text from VEConfigure via {RT}.", "1, 3", "mk2 + rtti"),
@@ -418,11 +435,14 @@ def follows_schema(fld: Field) -> bool:
 def schema_scale(fld: Field) -> Optional[int]:
     """The schema record scale this field's fixed scale corresponds to, or None when it is not compared.
 
-    A divisor field (``scale`` 100: volts in 10 mV) is scale -100 in the schema, and the period field (62,
-    Hz = 2500000 / raw) is -2500.  A field with scale 1 converts units itself (seconds from 1/60 minute,
-    minutes), so its record's scale is not compared; issue #57 covers settings 7 to 9."""
+    A divisor field (``scale`` 100: volts in 10 mV) is scale -100 in the schema, a multiplier field
+    (``multiplier`` 15: minutes in 15-minute steps) is +15, and the period field (62, Hz = 2500000 / raw) is -2500.
+    A field with neither (scale 1) is not compared with its record: the Virtual Switch times, for one, show seconds
+    where their record's scale (-60) gives minutes."""
     if fld.period:
         return -int(fld.scale) // 1000
+    if fld.multiplier != 1:
+        return fld.multiplier
     if fld.scale != 1.0:
         return -int(fld.scale)
     return None
