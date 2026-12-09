@@ -56,21 +56,23 @@ wrong.
 2. Dialogs you will see:
    - "Success. The system has been configured." The device accepted the bytes. It is not proof the
      settings are what you intended; re-download and check (Rule 4 in docs/CHANGE_CONTROL.md).
-   - "Resetting VE.Bus products" with a long progress bar. A real assistant install or removal is
-     happening on the device; it takes one to five minutes, the inverters are off for the reset, and
-     the dialog often ends in "Error 1303" although the device completed. This is the device's normal
-     behaviour for an assistant change from any source, VEConfigure's GUI included. Settings-only
-     uploads do not show this. If you see it after uploading a settings-only edit, stop and investigate
-     before doing anything else.
+   - "Resetting VE.Bus products" with a long progress bar. The device is running its reset procedure:
+     for an assistant install or removal, and also for a settings-only file it partly refuses (a register
+     outside its range, which it drops, issue #47; a changed grid-code word, issue #49). It takes one to
+     five minutes, the inverters are off for the reset, and the dialog often ends in "Error 1303" although
+     the device completed. For an assistant change this is the device's normal behaviour from any source,
+     VEConfigure's GUI included. An in-range settings edit has never shown it: if you see it after
+     uploading one, stop and investigate before doing anything else.
    - "Error 1303, VRM connection stopped responding." The tunnel between the portal and the GX
      timed out. The device may still be working. Wait, watch the VRM device page, then re-download.
    - "Error 1391, installation already executing another request." A write is still in progress on
      the device. Wait.
-   - `mk2vsc-36`, `mk2vsc-47`, `mk2vsc-49`: the device refused the file and applied none of its settings.
+   - `mk2vsc-36`, `mk2vsc-47`, `mk2vsc-49`: the device refused the file. Refused before a reset, nothing
+     is written; an mk2vsc-36 at the end of a "Resetting VE.Bus products" run has left a partial write.
      See docs/ERRORS.md. Every mk2vsc-36 on a settings-only upload in our record was an archived file,
      and a fresh download was accepted each time; download fresh and rebuild.
-3. A settings-only upload (what `mk2vsc edit` produces) does not reset the VE.Bus and does not
-   interrupt the inverters. We have applied such uploads to occupied buildings without any
+3. An in-range settings-only upload (what `mk2vsc edit` produces without `--allow-out-of-range`) has not
+   reset the VE.Bus or interrupted the inverters in our record. We have applied such uploads to occupied buildings without any
    observable effect on loads. Assistant changes do reset the VE.Bus, and the inverters go off for
    the duration.
 

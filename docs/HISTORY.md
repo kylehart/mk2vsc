@@ -119,6 +119,12 @@ download, unmodified, was accepted first try. The "old configuration file" half 
 message was literal: the archived file carried a stale save timestamp. This is now Rule 2 of change
 control and the most useful thing in docs/ERRORS.md.
 
+Correction: two things in that paragraph were wrong. The fresh downloads carry grid-code words 190/191 =
+0xfff5/0xff00 where the baseline carried 0xffff, so the device had written those during the attempt
+(docs/ERRORS.md). And the save timestamp is not the gate: on 2026-09-04 System B accepted a file stamped before
+one it had just accepted (tests/test_timestamp_not_a_gate.py). What the device objects to is Unknown; downloading
+fresh stays Rule 2 because it has worked every time.
+
 Versions 5 through 7 hunted for "install state" bytes by diffing working installs against bare blocks.
 v7 stopped a 15-second off/fault cycle by normalising five header bytes, which showed internal
 consistency matters, but the system then sat stably Off, connecting, with no error. A cold boot from the
@@ -258,6 +264,14 @@ file at commit, as it had refused System A's v4 in August, is Unknown until its 
 System D had taken the same reset procedure four times earlier that day with its GX reporting throughout.
 Whether the word caused the outage, or the reset exposed how that system's GX is powered, is Unknown
 until the system is back and its download read.
+
+Answered on 2026-09-05 (issue #49). The device had stored the file, at commit as well: the next download held
+191 = 0xff00 on both inverters and every other byte as before. The inverters were in Fault with no VE.Bus error
+code and the AC output dead. The building's Wi-Fi, through which the GX reaches the network, is powered from that
+output, which explains the silence; the loads System A feeds were without power for about 17 hours, until someone
+on site switched them to bypass. That evening the pre-change download, uploaded unmodified, ended in "Success" with
+no reset, and the inverters were passing power through within two minutes. Inferred, not proven: an inconsistent
+128/191 pair holds the inverters in Fault.
 
 What was wrong did not depend on that answer. The August value came from a system with no assistant
 stored and ESS not running; on a live ESS system with a grid code, changing one half of a pair the

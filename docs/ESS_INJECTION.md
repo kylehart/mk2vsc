@@ -182,7 +182,9 @@ inconsistent. It is not evidence about why a consistent file still does not star
 the device demanding a password. On 08-12 a fresh download proved the device had written nothing and
 was not corrupt; the archived baseline was being refused for its old save timestamp, and the freshly
 downloaded file uploaded first time. Every later attempt was built on a same-day download for that
-reason. The one time the message followed the "Resetting VE.Bus products" dialog (v4, and System C
+reason. (Correction: the fresh download did carry grid-code words 190/191 the device had written during the
+attempt, and the stamp is not the gate, tests/test_timestamp_not_a_gate.py; the cause of the refusal is Unknown,
+docs/ERRORS.md.) The one time the message followed the "Resetting VE.Bus products" dialog (v4, and System C
 07-20) it came at the commit of a real install and may well be the grid-code meaning; we cannot tell
 the two apart from the message alone. docs/ERRORS.md has the decision rule.
 
@@ -192,7 +194,7 @@ the two apart from the message alone. docs/ERRORS.md has the decision rule.
 |---|---|---|
 | A. Clean reject (mk2vsc-47, mk2vsc-49) | wrong pointer, wrong block length, wrong block order, mixed forms, or a healthy file while the GX had a serial as "Unknown" | nothing |
 | B. Accept, then stub | device-form graft with correct records but bare install state (System B v4, System A v3) | 64-byte empty container per inverter, flags flipped, our records discarded |
-| C. Accept, half apply | a transplanted record with the grid-code state partly set (System C v3, System A v4) | "Resetting VE.Bus products", then mk2vsc-36; VE.Bus error 10 on System C, nothing on System A |
+| C. Accept, half apply | a transplanted record with the grid-code state partly set (System C v3, System A v4) | "Resetting VE.Bus products", then mk2vsc-36; VE.Bus error 10 on System C; on System A grid-code words 190/191 written, no assistant stored |
 | D. Accept, store, never start | records + full install state, device form (System A v7, System D) or upload form (System A upload-form v2) | everything, byte-perfect and stable across cold boot; system Off, connecting, no error |
 | E. Removal accepted, running program corrupt | the ESS block truncated back to bare with correct framing (System C 07-20) | file unchanged; VE.Bus error 6 until baseline re-upload and reboot |
 

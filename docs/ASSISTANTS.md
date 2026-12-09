@@ -103,7 +103,9 @@ The GUI writes the assistant records compact (no 0xff padding runs, shorter bloc
 blob at +0x45). The device stores them padded and returns zeros at +0x45. A transform between the two
 forms exists and round-trips the installer's real export from the device's own download, byte-for-byte
 per block. The form and the content together decide what the device does with the file. A device-form
-upload whose assistant area is unchanged is a settings write (no reset; every settings edit in our record).
+upload whose assistant area is unchanged is a settings write: with every value in range it ran without a reset in
+our record; a file changing only setting 191 and files carrying an out-of-range register took the reset path
+(2026-09-04, issues #47 and #49).
 Device-form files with an altered assistant area produced outcomes B, C and D below (a stub, a half
 install, or stored-and-never-started), never a working change. Upload-form files of the system's own
 content produced outcomes E and F: the install procedure ran ("Resetting VE.Bus products", inverters off
@@ -118,7 +120,7 @@ lives in `mk2vsc.upload_form`.
 |---|---|---|---|
 | A. clean reject | mk2vsc-47 or mk2vsc-49 before any write | no | System C v1/v2 (07-20), System B v2/v3 (07-24), System A upload-form v1 (08-13) |
 | B. accept, then stub | began an install, discarded our records, wrote a 64-byte empty container on each inverter, flipped the flags to e4/e5 | yes, a stub; rollback by re-uploading a fresh bare file works | System B v4 (07-24), System A v3 (08-12) |
-| C. accept, half apply | "Resetting VE.Bus products", real install started, failed at the grid-code step with mk2vsc-36, VE.Bus error 10 for about 17 minutes | partially; GX reboots and a baseline re-upload recovered it | System C load-both v3 (07-20); System A v4 reached the same dialog and was rejected at commit with nothing written |
+| C. accept, half apply | "Resetting VE.Bus products", real install started, failed at the grid-code step with mk2vsc-36, VE.Bus error 10 for about 17 minutes | partially; GX reboots and a baseline re-upload recovered it | System C load-both v3 (07-20); System A v4 reached the same dialog and was rejected at commit, its grid-code words 190/191 written and no assistant stored |
 | D. accept, store, never start | configuration stored byte-perfect and stable across cold boot, assistant advertised on both inverters, system stays Off in the connecting state with no error | yes; a fresh bare file restores operation | System A v7 and upload-form v2 (08-13), System D one-shot graft (08-13) |
 | E. accept, remove | "Resetting VE.Bus products"; assistant lists empty on both inverters afterwards; the re-download is the device's canonical bare block with every setting verbatim | yes, as intended | System D removal (09-04), an upload-form file with the assistant area emptied |
 | F. accept, reinstall | "Resetting VE.Bus products" for about five minutes; assistant lists populated on both, SOC limit enforced; the re-download equals the pre-removal download apart from bookkeeping | yes, as intended | System D reinstall (09-04), an upload-form file made from the system's own earlier ESS download |
@@ -226,8 +228,8 @@ responding", although the device has completed; downloads fail for about five mi
 find VE.Bus system", Error 745); GX-based monitoring shows the site disconnected and stale inverter
 states in that window. Judge the result by a fresh download (`mk2vsc verify` against the file you
 uploaded) and by the GX's assistant list per device (VRM diagnostics "Device N assistant list": empty
-after a removal, populated after a reinstall). Build the file minutes before uploading: any download
-taken after it was built makes the device reject it as old (mk2vsc-36).
+after a removal, populated after a reinstall). Build the file on a fresh download and upload it soon
+after: archived files have been refused with mk2vsc-36, and the cause is Unknown (docs/ERRORS.md).
 
 Preconditions: a system nobody depends on for the duration, someone able to power-cycle the inverters if
 the bus does not come back, battery well charged, grid present, and the reinstall file ready before the

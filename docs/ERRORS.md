@@ -44,7 +44,7 @@ three increasing stamps), and on 2026-09-04 System B accepted the three-hour-old
 taken, and then `system_b_2026-09-04_prepared_ess_deviceform_1` (the `_2` content stamped 16:00, before a
 file it had just accepted). Neither was refused.
 
-**Cause: Unknown.** Two readings fit part of the record and neither fits all of it. (a) The first half of
+**Cause: Unknown.** Two readings were considered, and the record has since ruled out the first. (a) The first half of
 the message is literal and a device-form file whose grid-code words (81, 128, 190, 191) disagree with the
 device's is refused: every refused archived file above carried words that differed from the device's. But
 on 2026-08-14 System A accepted a device-form bare rollback while it held an ESS install
@@ -59,10 +59,12 @@ interrupted install: both refusals of archived files happened within the same se
 attempt that ended at commit or in error 10, and the 08-14 acceptance came a day later. Reading (a) was
 tested on 2026-09-04: a fresh System A device-form file with only setting 191 changed (0x0101 -> 0xff00,
 both inverters) was not refused before the reset began: the dialog ran "Resetting VE.Bus products" and
-ended in Error 1303 when the GX went offline (docs/HISTORY.md). Whether the device refused it at commit,
-as it did System A's v4 on 08-12, is Unknown until that system's next download. A 191-only mismatch is
-therefore not a pre-write gate, which rules out (a) as an up-front check; (a) as a commit-time check is
-untested. Reading (b) is untested (an archived file uploaded long after any install attempt).
+ended in Error 1303 when the GX went offline (docs/HISTORY.md). The next download (2026-09-05, issue #49) holds
+191 = 0xff00 on both inverters and every other byte as before: the device refused the file neither up front nor at
+commit. That evening the pre-change download, whose 191 then differed from the device's, was uploaded unmodified and
+accepted ("Success", no reset). A device-form file whose grid-code words differ from the device's is therefore not
+refused for that, which rules out (a). Reading (b) is untested (an archived file uploaded long after any install
+attempt).
 
 What to do: download fresh, rebuild your edit on that file, upload; a fresh download carries the device's
 current grid-code words. The writer refuses settings 81, 128, 129-189, 190 and 191 (`fields.GRID_CODE_LOCKED`). If the system is
@@ -164,10 +166,14 @@ section 7. Confidence: observed; cause hypothesised.
 
 ### "Resetting VE.Bus products"
 
-An assistant install (or removal) is in progress. The inverters will stop, the VE.Bus resets, and the
-system may take 15 to 20 minutes to re-enumerate. This is what distinguishes a settings-only upload
-(no dialog, no interruption, inverters keep running) from a structure-changing one. Do not interrupt it.
-Confidence: observed on every assistant install we witnessed.
+The device is running its reset procedure. The inverters stop, the VE.Bus resets, and the system may take 15 to 20
+minutes to re-enumerate. Do not interrupt it. *Observed* on the assistant installs and removals of July to September
+2026, and on two kinds of settings-only file: one carrying a register outside the device's own range, which the
+device dropped while writing the rest (System D, 2026-09-04, issue #47), and one that changed only grid-code word 191
+(System A, 2026-09-04: stored, inverters in Fault until the previous file was uploaded, issue #49). An in-range
+settings edit has never shown it in our record. Its absence does not mean the inverters keep running: the edited
+ESS program installs of 2026-10-25 restarted them with no reset step in the dialog (docs/ASSISTANTS.md 4).
+Confidence: observed.
 
 ### "This assistant requires that 'switch as group' is enabled for all AC inputs"
 
