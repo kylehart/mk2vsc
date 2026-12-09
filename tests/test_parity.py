@@ -26,19 +26,19 @@ from mk2vsc.sections import RvmsFile
 from mk2vsc.units import N_SETTINGS, SECTION_DATA, unit_blocks
 from mk2vsc.writer import set_settings
 
-from .conftest import all_fixture_paths, corpus_paths, rel
+from .conftest import all_fixture_paths, corpus_paths, extra_scan, home_paths, rel
 
 
 # ----------------------------------------------------------------------------- helpers
 
-def _device_pairs():
-    """Device-form corpus fixtures that hold a comparable set of inverter blocks.
+def _device_pairs(paths=None):
+    """Corpus fixtures that hold a comparable set of inverter blocks; by default the pairs of Systems A to D.
 
-    ``corpus_paths()`` excludes ``fixtures/synthetic/`` (see tests/conftest.py): those files are built from
-    corpus blocks to exercise the single-unit and three-phase shapes, so they are deliberately not pairs and
-    would break the two-block assumptions the helpers below make."""
+    The helpers below build their test files from these, so they draw on ``home_paths()``: two-block files.
+    ``corpus_paths()`` excludes ``fixtures/synthetic/`` (see tests/conftest.py), whose single-unit and three-phase
+    files are deliberately not pairs."""
     out = []
-    for p in corpus_paths():
+    for p in (home_paths() if paths is None else paths):
         try:
             cfg = api.load(p)
         except Exception:
@@ -105,18 +105,20 @@ def _truncate_last_block(data: bytes, keep_bytes: int = 120) -> bytes:
 # ----------------------------------------------------------------------------- corpus-wide
 
 def test_every_comparable_fixture_compares_all_192_registers():
-    pairs = _device_pairs()
-    assert pairs, "expected at least one comparable pair in fixtures/"
-    for p in pairs:
-        rep = parity_report_bytes(open(p, "rb").read())
+    comparable = _device_pairs(corpus_paths())
+    assert comparable, "expected at least one comparable file in fixtures/"
+    for p in comparable:
+        data = open(p, "rb").read()
+        rep = parity_report_bytes(data)
         assert rep.checked == 192, f"{rel(p)}: compared {rep.checked} settings, expected 192"
-        assert rep.units == 2, f"{rel(p)}: every real fixture is a pair"
+        assert rep.units == len(unit_blocks(RvmsFile.parse(data))), f"{rel(p)}: every unit is compared"
         rep.render()   # must not raise
 
 
 def test_report_form_never_raises_on_any_fixture():
-    for p in all_fixture_paths():
-        parity_report_bytes(open(p, "rb").read())          # malformed fixtures included
+    readable, refused = extra_scan()
+    for p in all_fixture_paths() + list(readable.values()) + [p for p, _ in refused.values()]:
+        parity_report_bytes(open(p, "rb").read())          # malformed and refused files included
 
 
 def test_raise_can_be_disabled():

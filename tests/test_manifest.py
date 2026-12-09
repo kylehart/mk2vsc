@@ -4,8 +4,8 @@ import os
 from tests.conftest import FIXTURES, all_fixture_paths, rel
 
 
-def test_manifest_matches_files(manifest):
-    listed = {e["file"]: e for e in manifest["entries"]}
+def test_manifest_matches_files(repo_manifest):
+    listed = {e["file"]: e for e in repo_manifest["entries"]}
     on_disk = {rel(p): p for p in all_fixture_paths()}
     assert set(listed) == set(on_disk), (set(listed) ^ set(on_disk))
     for name, e in listed.items():
@@ -20,6 +20,6 @@ def test_manifest_matches_files(manifest):
             assert e["source"] in listed and e["notes"].startswith("synthetic from "), name
 
 
-def test_no_duplicate_content(manifest):
-    shas = [e["sha256"] for e in manifest["entries"]]
+def test_no_duplicate_content(repo_manifest):
+    shas = [e["sha256"] for e in repo_manifest["entries"]]
     assert len(shas) == len(set(shas))

@@ -2,7 +2,7 @@
 import pytest
 
 from mk2vsc.sections import RvmsFile
-from mk2vsc.units import unit_blocks
+from mk2vsc.units import ASSISTANT_FLAGS, unit_blocks
 from mk2vsc.assistant import remove_assistant, reinstall_assistant, AssistantRefused, BARE_AREA_UPLOAD
 from mk2vsc.assistants import parse_assistant_area, grid_code_words
 from mk2vsc.diff import diff_bytes
@@ -57,15 +57,21 @@ def test_remove_refuses_bare_and_upload_form_inputs(good_files):
 
 
 def test_remove_works_on_every_ess_download_in_the_corpus(good_files, manifest):
+    """Removal is built for split-phase pairs (flags e4/e5, ``units.ASSISTANT_FLAGS``); on any other topology it
+    must refuse rather than write."""
     by_file = {e["file"]: e for e in manifest["entries"]}
     n = 0
     for name, data in good_files.items():
         e = by_file[name]
         if e["origin"] != "download" or e["state"] != "ess":
             continue
+        if not all(u.assistant_flag in ASSISTANT_FLAGS for u in unit_blocks(RvmsFile.parse(data))):
+            with pytest.raises(AssistantRefused):
+                remove_assistant(data, timestamp=1_788_000_000)
+            continue
         out = remove_assistant(data, timestamp=1_788_000_000)
         f = RvmsFile.parse(out)
-        assert f.all_checksums_ok and len(unit_blocks(f)) == 2
+        assert f.all_checksums_ok and len(unit_blocks(f)) == len(unit_blocks(RvmsFile.parse(data)))
         # every setting except the grid-code words (81, 128, 190, 191) is carried verbatim, per serial
         src = {u.serial: u for u in unit_blocks(RvmsFile.parse(data))}
         for v in unit_blocks(f):

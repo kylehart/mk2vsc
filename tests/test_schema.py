@@ -8,30 +8,44 @@ from mk2vsc.schema import schema_of, parse_schema, N_RECORDS, firmware_of_schema
 from mk2vsc.fields import FIELDS, BY_ID, CONFIRMED, HIGH, MEDIUM
 
 
-def test_schema_parses_identically_on_every_fixture(good_files):
-    seen = set()
+def test_schema_parses_on_every_fixture(good_files):
     for name, data in good_files.items():
+        assert len(schema_of(RvmsFile.parse(data))) == N_RECORDS, name
+
+
+def test_systems_a_to_d_carry_one_schema_for_firmware_2729560(home_files):
+    seen = set()
+    for name, data in home_files.items():
         f = RvmsFile.parse(data)
-        sch = schema_of(f)
-        assert len(sch) == N_RECORDS
-        assert firmware_of_schema(f.section(b"BareSettingInfo").payload) == 2729560
-        seen.add(tuple((r.scale, r.offset, r.default, r.min, r.max) for r in sch))
+        assert firmware_of_schema(f.section(b"BareSettingInfo").payload) == 2729560, name
+        seen.add(tuple((r.scale, r.offset, r.default, r.min, r.max) for r in schema_of(f)))
     assert len(seen) == 1, "one schema for one firmware"
 
 
+def _one_file_per_schema(good_files):
+    """(name, file) for the first file carrying each distinct BareSettingInfo payload."""
+    seen = {}
+    for name, data in good_files.items():
+        f = RvmsFile.parse(data)
+        seen.setdefault(f.section(b"BareSettingInfo").payload, (name, f))
+    return list(seen.values())
+
+
 def test_known_scales_agree_with_the_schema(good_files):
-    sch = schema_of(RvmsFile.parse(next(iter(good_files.values()))))
-    for fld in FIELDS:
-        if fld.confidence not in (CONFIRMED, HIGH, MEDIUM) or fld.bits:
-            continue
-        r = sch[fld.id]
-        if r.unused:
-            continue   # e.g. setting 49 (AC input 2) has no schema entry on a MultiPlus
-        if fld.period:
-            assert r.scale == -fld.scale // 1000, fld.name   # period in 1/2500 ms; Hz = 2500000 / raw
-        elif fld.scale != 1.0:
-            assert r.scale == -fld.scale, (fld.name, r.scale, fld.scale)
-        assert r.offset == fld.raw_offset, (fld.name, r.offset, fld.raw_offset)
+    """fields.py decodes with fixed constants; every schema in the corpus must agree with them."""
+    for name, f in _one_file_per_schema(good_files):
+        sch = schema_of(f)
+        for fld in FIELDS:
+            if fld.confidence not in (CONFIRMED, HIGH, MEDIUM) or fld.bits:
+                continue
+            r = sch[fld.id]
+            if r.unused:
+                continue   # e.g. setting 49 (AC input 2) has no schema entry on a MultiPlus
+            if fld.period:
+                assert r.scale == -fld.scale // 1000, (name, fld.name)   # period in 1/2500 ms; Hz = 2500000 / raw
+            elif fld.scale != 1.0:
+                assert r.scale == -fld.scale, (name, fld.name, r.scale, fld.scale)
+            assert r.offset == fld.raw_offset, (name, fld.name, r.offset, fld.raw_offset)
 
 
 def test_schema_examples():
@@ -53,10 +67,12 @@ def test_schema_examples():
 
 
 def test_corpus_values_lie_inside_the_schema_ranges(good_files):
-    sch = schema_of(RvmsFile.parse(next(iter(good_files.values()))))
+    """Each block against its own file's schema."""
     violations = set()
     for name, data in good_files.items():
-        for u in unit_blocks(RvmsFile.parse(data)):
+        f = RvmsFile.parse(data)
+        sch = schema_of(f)
+        for u in unit_blocks(f):
             if u.setting(2) == 0:
                 continue
             for r in sch[:190]:

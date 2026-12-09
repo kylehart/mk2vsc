@@ -24,10 +24,10 @@ Second: a pair of downloads with exactly one setting changed between them, and a
 That names a field. Screenshots of a VEConfigure tab serve the same purpose.
 
 Files themselves are welcome too: docs/donate.md says what to send, what we do with a file, and the consent
-sentence to include. A donated file is run through `tools/validate_dir.py` locally and only aggregate results
-are published; it enters the fixture corpus, pseudonymised, only with your written consent. A file you attach
-to a public issue, pull request or discussion is already published by you, and may be added to the fixture
-corpus as it is: attach only files you are entitled to publish, with the serials pseudonymised.
+sentence to include. A donated file is run through `tools/validate_dir.py` and the test suite locally and only
+aggregate results are published; it enters the fixture corpus, pseudonymised, only with your written consent. A
+file you attach to a public issue, pull request or discussion is already published by you, and may be added to
+the fixture corpus as it is: attach only files you are entitled to publish, with the serials pseudonymised.
 
 
 ## AI assistance, disclosed
@@ -130,6 +130,19 @@ and, if you can share it, the file. A failing claim is the result we are looking
 field table or the format description needs a revision, and the revision needs your file as evidence.
 
 If a file is malformed on purpose, add it to `KNOWN_BAD` in `tests/conftest.py` with the reason.
+
+### Files you may not publish
+
+Point the suite at a directory instead of committing the files:
+
+```
+MK2VSC_EXTRA_FIXTURES=/path/to/files pytest
+```
+
+Every `.rvms` and `.rvsc` under that directory (several directories: separate them with `:`, or `;` on Windows)
+joins the corpus for that run, with a manifest entry read from the file itself. Format claims run on them; facts
+about Systems A to D do not. A file the reader refuses fails `tests/test_private_fixtures.py` with the reason.
+Each failing claim is a finding, as above. The test ids carry the file names, so publish the counts, not the log.
 
 ## Privacy and permission
 

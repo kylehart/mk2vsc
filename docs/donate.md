@@ -31,7 +31,8 @@ Email the file to `DONATE_EMAIL_PLACEHOLDER`. Nothing else is needed; if you pre
 
 ## What we do with it
 
-- Run it locally through `mk2vsc validate`, `census`, `diagnose` and `tools/validate_dir.py`.
+- Run it locally through `mk2vsc validate`, `census`, `diagnose`, `tools/validate_dir.py` and the whole test suite
+  (`MK2VSC_EXTRA_FIXTURES`, CONTRIBUTING.md).
 - Report aggregate results only (counts by unit count, firmware family, format version, form, pass/fail per
   check), as in docs/QA.md. The file, its serials, its timestamps and any site name are never published.
 - Create a pseudonymised fixture (serials replaced, every other byte as downloaded, checksums recomputed) for
