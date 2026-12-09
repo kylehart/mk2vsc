@@ -69,14 +69,32 @@ if [ "$generic_only" = 0 ]; then
   done
 fi
 
-# Drop a text hit when every private match on its line lies inside an allowed phrase.
+# Drop a text hit when every private match on its line lies inside an allowed phrase. Spans are compared on
+# the original line: removing the allowed text first could cut a longer private match short and hide it.
+# The patterns go through ENVIRON, not awk -v, which would turn \. into . before matching.
 allow_filter() {
   if [ -z "$allowed" ]; then cat; return 0; fi
-  while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    printf '%s\n' "$line" | awk -v a="$allowed" '{ s = tolower($0); gsub(tolower(a), " ", s); print s }' \
-      | grep -q -i -E -e "$private" && printf '%s\n' "$line"
-  done
+  LEAK_PRIVATE="$private" LEAK_ALLOWED="$allowed" awk '
+    # every match of re in s, leftmost-longest from each start position: starts in st, ends in en
+    function spans(s, re, st, en,    n, pos, off) {
+      n = 0; pos = 1
+      while (pos <= length(s) && match(substr(s, pos), re)) {
+        off = pos + RSTART - 1
+        if (RLENGTH > 0) { n++; st[n] = off; en[n] = off + RLENGTH - 1 }
+        pos = off + 1
+      }
+      return n
+    }
+    NF {
+      s = tolower($0)
+      np = spans(s, tolower(ENVIRON["LEAK_PRIVATE"]), ps, pe)
+      na = spans(s, tolower(ENVIRON["LEAK_ALLOWED"]), al, ae)
+      for (i = 1; i <= np; i++) {
+        inside = 0
+        for (j = 1; j <= na; j++) if (al[j] <= ps[i] && pe[i] <= ae[j]) { inside = 1; break }
+        if (!inside) { print; next }
+      }
+    }'
   return 0
 }
 
