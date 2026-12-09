@@ -210,8 +210,9 @@ our corpus only; other layouts are Unknown (docs/FORMAT.md section 6).
 ### UnsupportedLayout  "BareSettingData (inverter block N): <check>; found <bytes>"
 
 The file's sections and checksums are fine, but an inverter block's header is not one mk2vsc has read: the
-header word at +0x13 is not 3, the 11-character serial is not at +0x3a, +0x45 holds neither ten zero bytes nor
-the GUI blob, or `0x0180` is not directly before the settings array (docs/FORMAT.md 3.1, "The layout check").
+header word at +0x13 is not 3, the 11-character serial is neither at +0x3a nor two bytes earlier (the shorter
+header), +0x45 holds neither ten zero bytes nor the GUI blob, a block with the shorter header is in upload form, or
+`0x0180` is not directly before the settings array (docs/FORMAT.md 3.1, "The layout check").
 The message names the block, the check that failed and what the block holds there. `show`, `census`, `check`,
 `verify`, `diagnose` (status `unparseable`), `mk2vsc.load` and `decode_bytes` refuse the file with it;
 `validate` still reports the container and checksums. The class is `mk2vsc.UnsupportedLayout`, a

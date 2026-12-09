@@ -69,6 +69,10 @@ OFF_BLOB = 0x45          # 10 zero bytes (device form) or 16-byte blob + 4 zeros
 OFF_SAVE_TS_DEVICE = 0x4F
 OFF_SETTINGS_DEVICE = 0x59
 UPLOAD_SHIFT = 10
+# The shorter block header: two bytes fewer before the unit-count field, so every field this module names from the
+# phase byte on sits two bytes earlier (settings at +0x57).  Observed on one format 1.30 download attached to
+# mk2vsc-70, in device form only; detected by where the serial sits, not by the file's version string.
+SHORT_HEADER_SHIFT = -2
 N_SETTINGS = 192          # settings 0..191 precede the assistant area; the schema has 192 records too
 PREFIX_LEN = 15 + 4       # name + next pointer: the bytes of ``raw`` before the payload
 SETTINGS_END_DEVICE = OFF_SETTINGS_DEVICE + 2 * N_SETTINGS          # 0x1d9: first byte after the settings array
@@ -91,7 +95,12 @@ def split_phase_pair_refusal(units) -> Optional[str]:
     Removal, reinstall and the upload-form conversion were derived on, and run on, split-phase pairs only (two
     inverters in slots (00, 0) and (86, 1); System D, 2026-09-04).  Two-phase pairs carry the same flags e4/e5
     with phase byte 04 or 08 (mk2vsc-73), and split-phase pairs in other modes carry other phase bytes, so the
-    flags alone do not identify the shape.  Whether the blocks carry an assistant is a separate check."""
+    flags alone do not identify the shape.  The transforms also write header bytes at the corpus header's offsets,
+    so blocks with the shorter header are refused here too.  Whether the blocks carry an assistant is a separate
+    check."""
+    if any(u.header_shift for u in units):
+        return ("the assistant transforms are derived and tested on the corpus block header only; this file's blocks "
+                "have the header two bytes shorter (docs/FORMAT.md 3.1)")
     if sorted(u.slot for u in units) == sorted(SPLIT_PHASE_PAIR_SLOTS):
         return None
     flags = " ".join(f"{u.assistant_flag:02x}" for u in units)
@@ -120,6 +129,7 @@ class UnitBlock:
     def __post_init__(self):
         # Every fixed-offset read below ends at the settings array; refuse a block that cannot hold it, by name,
         # instead of failing inside ``struct`` (see docs/ERRORS.md, SectionTooShort).
+        self._header_shift = 0
         what = SECTION_DATA.decode() + f" (inverter block {self.index})"
         have = len(self.section.payload)
         if len(self.raw) < OFF_SETTINGS_DEVICE + UPLOAD_SHIFT:     # too short to hold even the header we check
@@ -127,7 +137,7 @@ class UnitBlock:
                                   f"the {N_SETTINGS}-entry settings array at +0x{OFF_SETTINGS_DEVICE:x} from the name "
                                   f"start, then the assistant area and the checksum")
         self._check_layout(what)
-        need = MIN_PAYLOAD_DEVICE + self.shift
+        need = MIN_PAYLOAD_DEVICE + self.shift + self.header_shift
         if have < need:
             raise SectionTooShort(what, have, need,
                                   f"the {N_SETTINGS}-entry settings array at +0x{self.settings_offset:x} from the name start, "
@@ -137,18 +147,27 @@ class UnitBlock:
         """Refuse a header that does not match a layout we have read (docs/FORMAT.md 3.1): the header word,
         the length-prefixed serial, the form marker and the length word in front of the settings array.  All
         four hold on every block in the corpus; a block that fails one would otherwise be read at the wrong
-        offset and return wrong settings with valid checksums (mk2vsc-70)."""
+        offset and return wrong settings with valid checksums (mk2vsc-70).  The serial's position also tells
+        the shorter header (``SHORT_HEADER_SHIFT``) from the corpus one; the shorter header is read in device
+        form only."""
         if self.u32(OFF_HEADER_CONST) != HEADER_WORD:
             raise UnsupportedLayout(what, f"header word at +0x{OFF_HEADER_CONST:x} must be {HEADER_WORD}",
                                     str(self.u32(OFF_HEADER_CONST)))
-        if self.u16(OFF_SERIAL_LEN) != SERIAL_LEN or self.raw[OFF_SERIAL: OFF_SERIAL + 2] != b"HQ":
+        for shift in (0, SHORT_HEADER_SHIFT):
+            if self.u16(OFF_SERIAL_LEN + shift) == SERIAL_LEN and self.raw[OFF_SERIAL + shift: OFF_SERIAL + shift + 2] == b"HQ":
+                self._header_shift = shift
+                break
+        else:
             raise UnsupportedLayout(what, f"an {SERIAL_LEN}-character serial must start at +0x{OFF_SERIAL:x}, "
-                                    f"after its length at +0x{OFF_SERIAL_LEN:x}",
-                                    self.raw[OFF_SERIAL_LEN: OFF_SERIAL + 4].hex(" "))
-        blob = self.raw[OFF_BLOB: OFF_BLOB + len(UPLOAD_BLOB_PREFIX)]
-        if any(blob[:10]) and blob != UPLOAD_BLOB_PREFIX:
-            raise UnsupportedLayout(what, f"+0x{OFF_BLOB:x} must hold 10 zero bytes (device form) or the GUI blob "
-                                    f"{UPLOAD_BLOB_PREFIX.hex()} (upload form)", blob.hex())
+                                    f"after its length at +0x{OFF_SERIAL_LEN:x} (or two bytes earlier, the shorter "
+                                    f"header)", self.raw[OFF_SERIAL_LEN - 2: OFF_SERIAL + 4].hex(" "))
+        at = OFF_BLOB + self._header_shift
+        blob = self.raw[at: at + len(UPLOAD_BLOB_PREFIX)]
+        if any(blob[:10]) and (blob != UPLOAD_BLOB_PREFIX or self._header_shift):
+            raise UnsupportedLayout(what, f"+0x{at:x} must hold 10 zero bytes (device form)"
+                                    + (f" or the GUI blob {UPLOAD_BLOB_PREFIX.hex()} (upload form)" if not self._header_shift
+                                       else "; an upload-form block with the shorter header has not been seen"),
+                                    blob.hex())
         if self.u16(self.settings_offset - 2) != SETTINGS_LEN_WORD:
             raise UnsupportedLayout(what, f"the settings array's length word 0x{SETTINGS_LEN_WORD:04x} must sit at "
                                     f"+0x{self.settings_offset - 2:x}", f"0x{self.u16(self.settings_offset - 2):04x}")
@@ -178,8 +197,14 @@ class UnitBlock:
 
     # ------------------------------------------------------------- identity
     @property
+    def header_shift(self) -> int:
+        """0 for the corpus header; ``SHORT_HEADER_SHIFT`` (-2) for the shorter one, whose named fields from the
+        phase byte on all sit two bytes earlier (docs/FORMAT.md 3.1)."""
+        return self._header_shift
+
+    @property
     def serial(self) -> str:
-        m = SERIAL_RE.search(self.raw[OFF_SERIAL: OFF_SERIAL + 16])
+        m = SERIAL_RE.search(self.raw[OFF_SERIAL + self.header_shift: OFF_SERIAL + self.header_shift + 16])
         if not m:
             m = SERIAL_RE.search(self.raw[: 0x80])
         return m.group().decode() if m else "?"
@@ -206,7 +231,7 @@ class UnitBlock:
 
     @property
     def assistant_flag(self) -> int:
-        return self.u8(OFF_ASSISTANT_FLAG)
+        return self.u8(OFF_ASSISTANT_FLAG + self.header_shift)
 
     @property
     def has_assistant_flag(self) -> bool:
@@ -223,11 +248,11 @@ class UnitBlock:
 
     @property
     def phase_byte(self) -> int:
-        return self.u8(OFF_SLOT_A)
+        return self.u8(OFF_SLOT_A + self.header_shift)
 
     @property
     def unit_index(self) -> int:
-        return self.u8(OFF_SLOT_B)
+        return self.u8(OFF_SLOT_B + self.header_shift)
 
     @property
     def slot(self) -> tuple:
@@ -247,7 +272,8 @@ class UnitBlock:
     @property
     def is_upload_form(self) -> bool:
         """True when the 16-byte GUI export blob is present at +0x45 (VEConfigure/GUI output)."""
-        return any(self.raw[OFF_BLOB: OFF_BLOB + 10])
+        at = OFF_BLOB + self.header_shift
+        return any(self.raw[at: at + 10])
 
     @property
     def shift(self) -> int:
@@ -255,11 +281,11 @@ class UnitBlock:
 
     @property
     def settings_offset(self) -> int:
-        return OFF_SETTINGS_DEVICE + self.shift
+        return OFF_SETTINGS_DEVICE + self.header_shift + self.shift
 
     @property
     def save_timestamp(self) -> int:
-        return self.u32(OFF_SAVE_TS_DEVICE + self.shift)
+        return self.u32(OFF_SAVE_TS_DEVICE + self.header_shift + self.shift)
 
     @property
     def save_datetime(self) -> Optional[_dt.datetime]:
@@ -304,6 +330,7 @@ class UnitBlock:
             "index": self.index,
             "length": self.length,
             "form": "upload" if self.is_upload_form else "device",
+            "header_shift": self.header_shift,
             "assistant_flag": f"{self.assistant_flag:02x}",
             "assistant_present": self.has_assistant_flag,
             "slot": self.slot,

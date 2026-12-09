@@ -42,8 +42,8 @@ https://github.com/tomjnixon/mk2.py
 - **O1LER** (mk2vsc-70): 56 files from systems other than ours (single-unit, two-phase, three-phase and six-unit
   MultiPlus-II systems, a Quattro on format 1.30, a firmware-update download, `.vsc` and `.vms` files), with a
   write-up of what they show. They found the 230 V schema record for setting 46 (mk2vsc-71), the file with two
-  schemas (mk2vsc-72) and the firmware-update download that holds two configurations
-  (`ConcatenatedConfigurations`).
+  schemas (mk2vsc-72), the firmware-update download that holds two configurations
+  (`ConcatenatedConfigurations`) and the block header two bytes shorter on format 1.30 (`UnitBlock.header_shift`).
 - **jonrisby** (mk2vsc-70): reported that a block whose header is two bytes shorter (header word 2) was read twelve
   bytes too far on, returning wrong settings with valid checksums, with a reproduction on a synthetic fixture.
   The header layout check (`units.UnitBlock`, `UnsupportedLayout`, docs/FORMAT.md 3.1) is the fix.

@@ -92,7 +92,7 @@ def _classify(a: UnitBlock, b: UnitBlock, fields_a: Mapping[int, Field] = BY_ID,
                                "old": f.decode(x) if f else x, "new": g.decode(y) if g else y,
                                "confidence": f.confidence if f else "UNKNOWN"})
     # header bytes before the settings array, compared positionally only when forms match
-    if a.is_upload_form == b.is_upload_form:
+    if a.is_upload_form == b.is_upload_form and a.header_shift == b.header_shift:
         bk = {OFF_NEXT_PTR, OFF_NEXT_PTR + 1} | {a.settings_offset - 10 + i for i in range(4)}  # save ts
         n = min(a.settings_offset, b.settings_offset)
         for i in range(n):

@@ -19,8 +19,10 @@ def _units(good_files):
 
 
 def test_serial_sits_at_0x3a_and_firmware_at_0x1b(good_files):
+    """+0x38 on blocks with the shorter header (``header_shift`` -2, tests/test_short_header.py)."""
     for name, u in _units(good_files):
-        assert u.raw[0x3A:0x3C] == b"HQ", name
+        assert u.header_shift in (0, -2), name
+        assert u.raw[0x3A + u.header_shift: 0x3C + u.header_shift] == b"HQ", name
         assert len(u.serial) == 11
         assert 1_000_000 <= u.firmware_version <= 9_999_999, f"{name}: +0x1b low 24 bits are not a seven-digit firmware number"
         assert u.u32(0x13) == 3
@@ -58,11 +60,13 @@ def test_upload_form_shift_puts_settings_at_0x63(good_files):
         for u in unit_blocks(f):
             if u.is_upload_form:
                 n_upload += 1
+                assert u.header_shift == 0, "upload form is seen with the corpus header only"
                 assert u.settings_offset == 0x63
                 assert u.raw[0x45:0x51] == bytes.fromhex("010008004a3981804e93d70c"), "constant 12-byte GUI blob prefix"
             else:
-                assert u.settings_offset == 0x59
-                assert u.raw[0x45:0x4F] == b"\x00" * 10
+                h = u.header_shift
+                assert u.settings_offset == 0x59 + h
+                assert u.raw[0x45 + h:0x4F + h] == b"\x00" * 10
             assert output_v.in_range(u.setting(5)), \
                 f"{name}: inverter output voltage {u.setting(5)} outside its schema range -- offset model wrong for this block"
     assert n_upload >= 4, "corpus should contain upload-form blocks (GUI exports)"
