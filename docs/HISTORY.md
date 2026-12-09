@@ -146,15 +146,15 @@ for six hours and the building was found without power; it was put on manual byp
 **Pattern and hypothesis.** GUI-authored files (System C, System B) load and run. Our byte-authored files
 (System A, System D) load, store byte-perfect, advertise the assistant, and never leave the connecting
 state. The only discriminator we could not falsify was live BMS data: the two runners had it, the two
-non-starters did not (System A's CAN bus had been physically dead since 2026-07-20, System D has no BMS
-connected). A loaded ESS assistant may gate system start on valid battery data. This is a hypothesis,
+non-starters did not (System A's CAN bus had been physically dead since 2026-07-20, System D had no BMS
+connected then). A loaded ESS assistant may gate system start on valid battery data. This is a hypothesis,
 not a finding.
 
 **End state, 2026-09-02.** The installer performed GUI sessions on the remaining systems. System A, with
 its CAN bus repaired and a third battery module installed, now runs ESS on both inverters with the
 charge profile corrected in the same session. That is consistent with the BMS hypothesis but does not
 test it: the assistant was GUI-authored. Whether a file built by our transform would have started on a
-healthy-BMS system remains untested. The transform and the graft ship under `mk2vsc.experimental`, gated
+healthy-BMS system remains untested. The graft ships under `mk2vsc.experimental` (the transform moved to `mk2vsc.upload_form` on 2026-09-04), gated
 and documented in docs/ESS_INJECTION.md, so that someone can run that test.
 
 ## 2026-08-19: the month-long regression
@@ -182,13 +182,17 @@ and it is easy to forget the second. The qualifier's agreement check exists for 
 Preparing this release, we asked where the two confirmed charge voltages sit relative to each other
 and to the block. Absorption is at +0x5d and float at +0x5f, and in the public MK2 protocol reference
 they are VE.Bus settings 2 and 3. If the block holds the settings as a flat u16 array starting at
-+0x59, setting n is at +0x59 + 2n. We checked the rest of the array against that reference across all
++0x59, setting n is at +0x59 + 2n. We checked the rest of the array against that reference across
 every block in the corpus: setting 5 reads 120 (these are 120 V inverters) on every device-form block, 6 reads 500
 (50.0 A input limit), 65 reads 190 or 196 (95 % or 98 %, exactly the reference's LiFePO4 example),
 81 reads 0 on bare blocks and 1 on grid-coded ones, 73 reads 63.00 V (a protection threshold we had
 seen in the alarm history). Several bytes we had chased for weeks as "install state" turned out to be
 ordinary settings: the byte at +0x5a that changed from 0x89 to 0x81 during GUI installs is the
 adaptive-charge bit of flags register 0; "+0xdb be vs c4" is SoC at bulk end, 95 % versus 98 %.
+
+Corrections to that paragraph, made later (CHANGELOG.md): 65 reads 85 %, its default, on the 19 blocks of
+Systems A and C with no battery capacity set; 81 is the grid code's number, not a flag (1 is "Other"); 73 is
+the inverter current limit during PowerAssist, 63.00 A; and the +0x5a bit is setting 0 bit 11, storage mode.
 
 The same pass retracted one of our five "confirmed" fields. The "Virtual Switch SoC threshold = 20 %"
 at +0x10a is the high byte of setting 88 (5200 = 0x1450, high byte 0x14 = 20) which reads 52.00 V on
@@ -233,6 +237,10 @@ loss-of-mains mode as it does on xcellsior's single bench unit is not establishe
 issue #24 was mis-stated rather than answered. The lesson repeats the one from the settings array
 itself: name a byte by its VE.Bus setting ID before giving it a meaning, and a value that fits two
 stories fits neither until a second observation separates them.
+
+Correction (November 2026): the files attached to issue #70 established what our files could not. 128's low
+byte is the grid code and its high byte counts grid-code saves; 191 carries the same count; 190 is the
+loss-of-mains detection (0xfff5 type B, 0xfff6 none). docs/FIELDS.md and CHANGELOG.md have the details.
 
 ## 2026-09-04: assistants by file
 

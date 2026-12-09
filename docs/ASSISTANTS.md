@@ -14,9 +14,10 @@ installed by file, on all four of Systems A to D, once its program checksum was 
 that checksum and does not edit programs. Installing an assistant on a system that never had one is not proven and
 stays under `mk2vsc.experimental`.
 
-Vocabulary: CONFIRMED means observed on our systems and reproducible from the fixtures. HYPOTHESIS means
-one explanation consistent with the evidence that we could not falsify. Systems are System A, System B, System C,
-System D; inverters by serial.
+Vocabulary: CONFIRMED means observed in the fixtures and checked by a test (`tests/test_assistants.py`,
+`tests/test_program_checksum.py`). HYPOTHESIS means one explanation consistent with the evidence that we could not
+falsify. Systems are System A to System I (docs/FIXTURES.md); A to D are ours, and every upload described here was
+to one of them. Inverters by serial.
 
 ## 1. Where the assistant lives (CONFIRMED)
 
@@ -39,7 +40,7 @@ and a save count, `f5 ff` + 0x0001 to 0x0301 on Systems A to D; see docs/FIELDS.
 
 The free-space counter is 2816 (0x0b00) minus the body length on every bare, container and stub block
 of Systems A to H, and 4096 (0x1000) minus the body length on the two bare blocks of the System I Quattro.
-On ESS blocks the last three bytes read `ff 00 00` and the relation does not hold. There the tail carries an id
+On ESS blocks the last three bytes read `ff 00 00` (`00 00 00` on System H) and the relation does not hold. There the tail carries an id
 trailer and the program checksum (Observed, `tests/test_program_checksum.py`):
 
     tail   := 0xff padding | 0e 00 | u16 assistant id | 15 00 | checksum(4) | ff 00 00   (ESS, device form)
@@ -166,14 +167,16 @@ Victron gates grid-code selection in VEConfigure behind a password held by deale
 the battery to support loads on grid unless a grid code is set. We do not have a way to bypass that
 gate, we did not look for one, and this toolkit will not include one. What we observed is narrower:
 
-- Setting 81 (`grid_code_active`) is 0 on every bare download and 1 on every GUI-authored ESS block.
-  Setting 128 (`grid_settings_valid_checker_a`) moves from 0xffff to a value with low byte 1 (see docs/FIELDS.md). A few other settings change too
-  (60, 67, 69, and the adaptive-charge bit in flags register 0). Those are ordinary settings the GUI
-  writes; they are not a credential.
-- The password is not stored in the file. Two independent GUI exports from the same session carry
-  identical bytes apart from timestamps.
+- Setting 81 (`grid_code`) is the grid code's number: 0 on every bare download, 1 ("Other") on every
+  GUI-authored ESS block of Systems A to D, 17 on Systems E and F, 5 on System G. Setting 128
+  (`grid_settings_valid_checker_a`) moves from 0xffff to a word with the code in its low byte and a count of
+  grid-code saves in its high byte (docs/FIELDS.md). The install also writes ordinary settings (7, 8, 10, 15, 60,
+  62, 64 and bit 11 of setting 0, storage mode; docs/ESS_INJECTION.md 1). Those are not a credential.
+- **Inferred:** the password is not stored in the file. No setting we have mapped carries it; the corpus holds no
+  two GUI exports of one session that would show it directly.
 - mk2vsc-36 reads "Incorrect grid code password or old configuration file". We hit it in two situations:
-  once when a real install reached the grid-code step (mode C), and repeatedly when uploading archived
+  twice when a real install reached the grid-code step (mode C: System C 2026-07-20, System A 2026-08-12), and
+  repeatedly when uploading archived
   files; a fresh download of the same system was accepted each time. The second is the common case and
   the fix is a fresh download. See docs/ERRORS.md.
 
@@ -185,7 +188,7 @@ else in the file, including every charge and Virtual Switch setting, can be edit
 After the System A and System D installs stored correctly and did not start, we diffed the full live
 runtime state of a running system against a non-starter. The one discriminator we could not remove was
 battery data on the CAN bus: both runners had a live BMS; System A's CAN bus had been physically broken since
-2026-07-20 (no RX packets, error-passive transmitter), and System D has no BMS connected. Both
+2026-07-20 (no RX packets, error-passive transmitter), and System D had no BMS connected then. Both
 non-starters sat with `SwitchoverInfo/Connecting = 1`, main state 2, zero errors. Things we falsified as
 the blocker: the file bytes (stable across cold boot), GX grid-metering settings (fixed, no change),
 DVCC on or off, every restart lever.
@@ -240,7 +243,8 @@ What this toolkit still does not do:
 
 - Edit an assistant program. The cut-off edits in section 4 were built outside this repository; mk2vsc checks the
   program checksum of every file it validates, qualifies or reinstalls from (section 1).
-- Install an assistant on a system that never had one. The records are a fixed template (section 2), but a
+- Install an assistant on a system that never had one. The records are a fixed template on Systems A to D and
+  differ on other systems (section 2); a
   GUI install also normalises a set of settings and writes the grid code; no by-file install of that kind
   has run. The graft stays under `mk2vsc.experimental`, gated, with docs/ESS_INJECTION.md as the record.
 - Treat upload-form files as an input for settings edits. The writer refuses them; edit the device-form
@@ -253,10 +257,9 @@ What this toolkit still does not do:
   other lengths of Systems F and H (section 2); locate the embedded parameters (48.00 V is `c0 12`, 10 % is `0a 00`) and see
   whether they track the ESS settings shown on the GX.
 - What the id in the tail's trailer names (section 2), and the `ff 00 00` that closes the device-form ESS tail.
-- Assistant records on single-unit and three-phase systems: the container, checksum and block layout carry
-  over (docs/FORMAT.md 3.1.1), and the files run outside the repository carry record lengths we have not seen
-  (53 to 2048 bytes, one to three records per system); which assistant each length is, and how a three-phase
-  system distributes them, is open. docs/donate.md says how to send such a file.
+- Assistant records on other topologies: Systems F, G and H carry one record per block, its length set by the
+  unit's role (section 2), and files run outside the repository carry other lengths, up to 2048 bytes. Which
+  assistant each length is remains open. docs/donate.md says how to send such a file.
 - Files with other assistants (AC PV, generator start/stop, relay assistants) to see how the record
   length and body identify the assistant.
 - A GUI export and its post-upload device download, from a session where exactly one thing was changed.
