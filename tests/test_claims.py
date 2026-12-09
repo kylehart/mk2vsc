@@ -336,3 +336,16 @@ def test_the_second_firmware_word_names_a_schema_of_the_file(good_files, manifes
         "J part 0": {(0, 1971508, 2671508)},
         "G": {(0, 2623570, 2698570), (2, 2623570, 2698570)},
     }, dict(differ)
+
+
+def test_the_header_length_at_0x26_places_the_fields_after_it(good_files, manifest):
+    """docs/FORMAT.md 3.1: the u16 at +0x26 is 6 on the corpus header and 4 on the shorter one, the number of bytes
+    between it and the byte at +0x2e (+0x2c on the shorter header), whose value follows the system. The reader
+    takes the shift from it and requires the serial where it says (tests/test_layout.py)."""
+    system = _system_of(manifest)
+    seen = collections.defaultdict(set)
+    for name, u in _units(good_files):
+        assert u.u16(0x26) == 6 + u.header_shift, (name, u.serial)
+        if system[name] != "extra":
+            seen[(u.u16(0x26), u.u8(0x2E + u.header_shift))].add(system[name])
+    assert dict(seen) == {(6, 0x02): set("ABCDE"), (6, 0x2F): set("FGH"), (4, 0x03): {"I"}}, dict(seen)

@@ -172,7 +172,9 @@ The same System A file, first unit block:
 | +0x1b | u32 | firmware word: low 24 bits = the seven-digit firmware number (2729560 = "v560" on the corpus); the high byte is 0 on every corpus block (§3.3) | Observed |
 | +0x1f | 3 | `ff 01 01` on every block of Systems A to H, `ff 00 01` on System I | Observed; meaning Unknown |
 | +0x22 | u32 | second firmware word (`firmware_version_2`): its low 24 bits are the firmware of one of the file's `BareSettingInfo` sections on every block; equal to +0x1b on most blocks (below) | Observed |
-| +0x26 | 9 | header bytes, e.g. `06 00 08 19 00 00 fa 1b 02` | Unknown |
+| +0x26 | u16 | `6`: the number of header bytes that follow it before +0x2e (`4` on the shorter header, below) | Observed; Inferred (jonrisby, mk2vsc-70): a declared length |
+| +0x28 | 6 | e.g. `08 19 00 00 fa 1b` | Unknown |
+| +0x2e | u8 | `02` on Systems A to E, `2f` on F to H (`03` on System I, at +0x2c) | Observed; meaning Unknown |
 | +0x2f | u8 | units on the block's phase, on the phase master (`units_per_phase`); `ff` on the other units of the phase | Observed |
 | +0x30 | u8 | the same byte as +0x2f | Observed; meaning Unknown |
 | +0x31 | u8 | unit mask: one bit per unit in the system, `(1 << units) − 1`: `01`, `03`, `07`, `3f` (`unit_mask`) | Observed |
@@ -193,11 +195,11 @@ The same System A file, first unit block:
 **Observed.** Slot bytes on Systems A to D: in every file but our early prepared grafts the two blocks differ,
 one being (`00`,`00`) and the other (`86`,`01`). The other systems are tabulated in §3.1.1.
 
-**The layout check.** mk2vsc reads a block only when four header facts hold: the word at +0x13 is 3; an
-11-character serial starting `HQ` sits at +0x3a after its length at +0x38; +0x45 holds ten zero bytes (device
-form) or the GUI blob `01 00 08 00 4a 39 81 80 4e 93 d7 0c` (upload form, §4); and `0x0180` sits directly before
-the settings array. All four hold on every block in the corpus and in every file from other systems we have read,
-the serial two bytes earlier on the shorter header below. A block that fails one is refused with
+**The layout check.** mk2vsc reads a block only when five header facts hold: the word at +0x13 is 3; the header
+length at +0x26 is 6, or 4 on the shorter header below; an 11-character serial starting `HQ` sits after its length
+where that header length puts it (+0x3a, or two bytes earlier); +0x45 holds ten zero bytes (device form) or the GUI
+blob `01 00 08 00 4a 39 81 80 4e 93 d7 0c` (upload form, §4); and `0x0180` sits directly before the settings array.
+All five hold on every block in the corpus and in every file from other systems we have read. A block that fails one is refused with
 `UnsupportedLayout` (docs/ERRORS.md) before any setting is read. Without the check, a block whose header was two
 bytes shorter and carried header word 2 (mk2vsc-70) read as upload form, because its timestamp fell where the blob
 test looked, and every reader returned settings from twelve bytes too far on (+0x63 instead of +0x57) while all
@@ -206,10 +208,12 @@ checksums held.
 **The shorter header.** **Observed** on System I, a format 1.30 download from a pair of Quattros attached to
 mk2vsc-70: header word 3, and two bytes fewer than the corpus header between the firmware
 words and the unit-count field. Against the corpus header the u16 at +0x2c (`fa 1b` in the dump above) is absent,
-so every field from the phase byte on sits two bytes earlier:
+and the header length at +0x26 reads 4 instead of 6: it counts exactly the bytes up to +0x2e (+0x2c here) on both
+headers. So every field from there on sits two bytes earlier:
 
 | Field | Corpus header | Shorter header |
 |---|---|---|
+| header length at +0x26 | 6 | 4 |
 | units per phase, unit mask | +0x2f, +0x31 | +0x2d, +0x2f |
 | phase byte, assistant flag, unit index | +0x35, +0x36, +0x37 | +0x33, +0x34, +0x35 |
 | serial length, serial | +0x38, +0x3a | +0x36, +0x38 |
@@ -220,9 +224,11 @@ so every field from the phase byte on sits two bytes earlier:
 On both blocks of that file the settings array at +0x57 scores 136 of 136 scorable settings inside the file's own
 schema ranges, and no other offset from +0x53 to +0x63 scores above 110 (`mk2vsc/align.py`,
 tests/test_short_header.py); the decoded values fit
-the system the contributor describes (120 V output, 60 Hz, an AC input 2 limit). mk2vsc finds the header by where
-the serial sits (`UnitBlock.header_shift`), not by the version string, because other files of format 1.30 carry
-the corpus header (docs/QA.md). **Unknown:** what the two absent bytes hold, and the upload form with this header,
+the system the contributor describes (120 V output, 60 Hz, an AC input 2 limit). mk2vsc tells the two headers apart
+by the header length at +0x26 (`UnitBlock.header_shift`), as jonrisby suggested in mk2vsc-70, and requires the
+serial to sit where that length puts it; not by the version string, because other files of format 1.30 carry
+the corpus header (docs/QA.md). jonrisby reports headers with header word 2 whose lengths run to five or six bytes
+in their own exports; none is in the corpus, and mk2vsc refuses header word 2. **Unknown:** what the two absent bytes hold, and the upload form with this header,
 which has not been seen and is refused. The assistant transforms (`mk2vsc assistant`, the graft) take the corpus
 header only. The block's flag reads `55`/`54` there, whose high nibble is neither `e` nor `f` (Unknown); its
 assistant area is the bare five bytes `00 00 ff 00 10`.

@@ -53,6 +53,13 @@ def _unknown_blob(p: bytearray) -> bytes:
     return bytes(p)
 
 
+def _header_length(n):
+    def t(p: bytearray) -> bytes:
+        struct.pack_into("<H", p, _at(0x26), n)
+        return bytes(p)
+    return t
+
+
 def _no_length_word(p: bytearray) -> bytes:
     struct.pack_into("<H", p, _at(0x57), 0)
     return bytes(p)
@@ -62,6 +69,9 @@ CASES = [
     ("reported_shape", _shorter_header_word_2, "header word"),
     ("header_word_2", _header_word(2), "header word"),
     ("header_word_4", _header_word(4), "header word"),
+    ("header_length_5", _header_length(5), "header length at +0x26"),
+    ("header_length_8", _header_length(8), "header length at +0x26"),
+    ("header_length_4_on_the_corpus_header", _header_length(4), "where the header length 4"),
     ("unknown_blob", _unknown_blob, "GUI blob"),
     ("no_length_word", _no_length_word, "length word"),
 ]

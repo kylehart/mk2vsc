@@ -9,6 +9,7 @@ has not been seen; and keeps the assistant transforms to the corpus header.
 The blocks here are corpus blocks with those two bytes removed, so every value read from them can be compared with
 the value read from the corpus block it came from."""
 import os
+import struct
 
 import pytest
 
@@ -24,6 +25,7 @@ BARE = os.path.join(FIXTURES, "system_b", "system_b_2026-07-20_download_bare_dev
 ESS = os.path.join(FIXTURES, "system_d", "system_d_2026-09-04_download_ess_deviceform_1.rvms")
 UPLOAD = os.path.join(FIXTURES, "system_d", "system_d_2026-09-04_prepared_bare_uploadform_1.rvms")
 CUT = 0x2C          # the corpus header's u16 at +0x2c..+0x2d is the one the shorter header lacks
+EXT_LEN = 0x26      # ... and its header length there reads 4 instead of 6, as on System I
 
 
 def _read(p):
@@ -38,6 +40,7 @@ def shorten(data: bytes) -> bytes:
         p = bytearray(s.payload)
         if s.is_unit:
             del p[CUT - PREFIX_LEN: CUT - PREFIX_LEN + 2]
+            struct.pack_into("<H", p, EXT_LEN - PREFIX_LEN, 4)
         payloads.append(bytes(p))
     return f.rebuild(payloads).to_bytes()
 

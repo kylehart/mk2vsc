@@ -75,8 +75,12 @@ OFF_SETTINGS_DEVICE = 0x59
 UPLOAD_SHIFT = 10
 # The shorter block header: two bytes fewer before the unit-count field, so every field this module names from the
 # phase byte on sits two bytes earlier (settings at +0x57).  Observed on one format 1.30 download attached to
-# mk2vsc-70, in device form only; detected by where the serial sits, not by the file's version string.
+# mk2vsc-70, in device form only.  Told apart by the u16 at +0x26, the number of header bytes that follow it before
+# the byte at +0x2e (jonrisby, mk2vsc-70): 6 on every corpus block, 4 on the shorter header.  Not by the file's
+# version string.
 SHORT_HEADER_SHIFT = -2
+OFF_EXT_LEN = 0x26
+SHIFT_BY_EXT_LEN = {6: 0, 4: SHORT_HEADER_SHIFT}   # the two declared lengths read; any other is refused
 N_SETTINGS = 192          # settings 0..191 precede the assistant area; the schema has 192 records too
 PREFIX_LEN = 15 + 4       # name + next pointer: the bytes of ``raw`` before the payload
 SETTINGS_END_DEVICE = OFF_SETTINGS_DEVICE + 2 * N_SETTINGS          # 0x1d9: first byte after the settings array
@@ -159,23 +163,28 @@ class UnitBlock:
                                   f"then the assistant area and the checksum")
 
     def _check_layout(self, what: str) -> None:
-        """Refuse a header that does not match a layout we have read (docs/FORMAT.md 3.1): the header word,
-        the length-prefixed serial, the form marker and the length word in front of the settings array.  All
-        four hold on every block in the corpus; a block that fails one would otherwise be read at the wrong
-        offset and return wrong settings with valid checksums (mk2vsc-70).  The serial's position also tells
-        the shorter header (``SHORT_HEADER_SHIFT``) from the corpus one; the shorter header is read in device
-        form only."""
+        """Refuse a header that does not match a layout we have read (docs/FORMAT.md 3.1): the header word, the
+        declared length at +0x26, the length-prefixed serial where that length puts it, the form marker and the
+        length word in front of the settings array.  All five hold on every block in the corpus; a block that fails
+        one would otherwise be read at the wrong offset and return wrong settings with valid checksums (mk2vsc-70).
+        The declared length tells the shorter header (``SHORT_HEADER_SHIFT``) from the corpus one, and the serial
+        must agree with it; the shorter header is read in device form only."""
         if self.u32(OFF_HEADER_CONST) != HEADER_WORD:
             raise UnsupportedLayout(what, f"header word at +0x{OFF_HEADER_CONST:x} must be {HEADER_WORD}",
                                     str(self.u32(OFF_HEADER_CONST)))
-        for shift in (0, SHORT_HEADER_SHIFT):
-            if self.u16(OFF_SERIAL_LEN + shift) == SERIAL_LEN and self.raw[OFF_SERIAL + shift: OFF_SERIAL + shift + 2] == b"HQ":
-                self._header_shift = shift
-                break
-        else:
-            raise UnsupportedLayout(what, f"an {SERIAL_LEN}-character serial must start at +0x{OFF_SERIAL:x}, "
-                                    f"after its length at +0x{OFF_SERIAL_LEN:x} (or two bytes earlier, the shorter "
-                                    f"header)", self.raw[OFF_SERIAL_LEN - 2: OFF_SERIAL + 4].hex(" "))
+        declared = self.u16(OFF_EXT_LEN)
+        if declared not in SHIFT_BY_EXT_LEN:
+            raise UnsupportedLayout(what, f"the header length at +0x{OFF_EXT_LEN:x} must be 6 (the corpus header) or 4 "
+                                    f"(the shorter header); mk2vsc places every field after it by that length",
+                                    str(declared))
+        shift = SHIFT_BY_EXT_LEN[declared]
+        if not (self.u16(OFF_SERIAL_LEN + shift) == SERIAL_LEN
+                and self.raw[OFF_SERIAL + shift: OFF_SERIAL + shift + 2] == b"HQ"):
+            raise UnsupportedLayout(what, f"an {SERIAL_LEN}-character serial must start at +0x{OFF_SERIAL + shift:x}, "
+                                    f"after its length at +0x{OFF_SERIAL_LEN + shift:x}, where the header length "
+                                    f"{declared} at +0x{OFF_EXT_LEN:x} puts it",
+                                    self.raw[OFF_SERIAL_LEN + shift - 2: OFF_SERIAL + shift + 4].hex(" "))
+        self._header_shift = shift
         at = OFF_BLOB + self._header_shift
         blob = self.raw[at: at + len(UPLOAD_BLOB_PREFIX)]
         if any(blob[:10]) and (blob != UPLOAD_BLOB_PREFIX or self._header_shift):

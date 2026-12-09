@@ -48,7 +48,9 @@ https://github.com/tomjnixon/mk2.py
   and L, which `mk2vsc show` reads from their layouts (docs/FIXTURES.md, docs/FORMAT.md 6).
 - **jonrisby** (mk2vsc-70): reported that a block whose header is two bytes shorter (header word 2) was read twelve
   bytes too far on, returning wrong settings with valid checksums, with a reproduction on a synthetic fixture.
-  The header layout check (`units.UnitBlock`, `UnsupportedLayout`, docs/FORMAT.md 3.1) is the fix.
+  The header layout check (`units.UnitBlock`, `UnsupportedLayout`, docs/FORMAT.md 3.1) is the fix. They also
+  suggested placing the header's fields by its declared lengths: the header length at +0x26 now tells the
+  shorter header from the corpus one.
 
 ## Victron Energy
 - "Interfacing with VE.Bus products, MK2 Protocol 3.14": the names of settings 0 to 65 and of the flag
