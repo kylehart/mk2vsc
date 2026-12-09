@@ -13,7 +13,7 @@ behind each part, on the 18 files of Systems K and L (tests/test_vsc.py)::
     BareSettingDataInfo payload
       +0x00          u32 2
       +0x04          u32 firmware (0 on System Configurator demo units)
-      +0x14 / +0x10  header group, format 1.33 / 1.12 (9 bytes): units per phase, ?, unit mask, 3 zero bytes,
+      +0x14 / +0x10  header group, format 1.33 / 1.12 (9 bytes): units per phase twice, unit mask, 3 zero bytes,
                      phase byte, flag, unit index; on System L equal to the unit's .vms record, apart from the
                      flag's high nibble and, on one set, the phase-mode bits
       end - 2304     schema: 192 ten-byte records, as BareSettingInfo

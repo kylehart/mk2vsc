@@ -280,3 +280,25 @@ def test_settings_1_and_49_per_system(good_files, manifest):
     assert all(s1[s] == {0x4DFE} for s in "ABCDFG"), dict(s1)
     assert s1["H"] == s1["I"] == {0x5DFE}
     assert 0xCDFE in s1["E"] and len(s1["E"]) == 6
+
+
+def test_units_per_phase_and_unit_mask(good_files, manifest):
+    """docs/FORMAT.md 3.1 and 3.1.1: +0x2f is the number of units on the block's phase on its phase master and 0xff
+    on the others, +0x30 repeats it, +0x31 has one bit per unit, and three zero bytes follow. On every device
+    download and GUI export (our prepared files include grafts whose two blocks share slot (00, 0))."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    seen = set()
+    for name, data in good_files.items():
+        if by_file[name]["origin"] not in ("download", "gui-export"):
+            continue
+        blocks = unit_blocks(RvmsFile.parse(data))
+        phases = len({u.phase_byte for u in blocks})
+        for u in blocks:
+            at = u.header_shift
+            is_master = u.unit_index == u.assistant_flag & 0x03
+            assert u.units_per_phase == (len(blocks) // phases if is_master else None), (name, u.serial)
+            assert u.u8(0x30 + at) == u.u8(0x2F + at), (name, u.serial)
+            assert u.unit_mask == (1 << len(blocks)) - 1, (name, u.serial)
+            assert u.raw[0x32 + at: 0x35 + at] == bytes(3), (name, u.serial)
+            seen.add((len(blocks), u.units_per_phase, u.unit_mask))
+    assert seen == {(1, 1, 0x01), (2, 1, 0x03), (3, 1, 0x07), (6, 2, 0x3F), (6, None, 0x3F)}, seen

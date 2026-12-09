@@ -170,7 +170,11 @@ The same System A file, first unit block:
 | +0x13 | u32 | value 3 in every block | Observed; meaning Unknown |
 | +0x17 | u32 | per-unit constant; bytes +0x18..0x19 track the serial's date code (2022-built units → `19`, 2024-built units → `1b`) | Observed; Inferred: hardware revision / production batch, not firmware |
 | +0x1b | u32 | firmware word: low 24 bits = the seven-digit firmware number (2729560 = "v560" on the corpus); the high byte is 0 on every corpus block (§3.3) | Observed |
-| +0x1f | 22 | header bytes, e.g. `ff 01 01 58 a6 29 00 06 00 08 19 00 00 fa 1b 02 01 01 03 00 00 00` (contains the firmware word again at +0x22) | Unknown |
+| +0x1f | 16 | header bytes, e.g. `ff 01 01 58 a6 29 00 06 00 08 19 00 00 fa 1b 02` (contains the firmware word again at +0x22) | Unknown |
+| +0x2f | u8 | units on the block's phase, on the phase master (`units_per_phase`); `ff` on the other units of the phase | Observed |
+| +0x30 | u8 | the same byte as +0x2f | Observed; meaning Unknown |
+| +0x31 | u8 | unit mask: one bit per unit in the system, `(1 << units) − 1`: `01`, `03`, `07`, `3f` (`unit_mask`) | Observed |
+| +0x32 | 3 | zero | Observed |
 | +0x35 | u8 | phase byte: `00` or `86` on the corpus pairs (§3.1.1 for other topologies) | Observed |
 | +0x36 | u8 | assistant flag: high nibble `f` = no assistant, `e` = assistant present; low nibble is a phase/role code (`4` with +0x35=`00`, `5` with `86` on the corpus) | Observed |
 | +0x37 | u8 | unit index: `00` or `01` | Observed |
@@ -204,6 +208,7 @@ so every field from the phase byte on sits two bytes earlier:
 
 | Field | Corpus header | Shorter header |
 |---|---|---|
+| units per phase, unit mask | +0x2f, +0x31 | +0x2d, +0x2f |
 | phase byte, assistant flag, unit index | +0x35, +0x36, +0x37 | +0x33, +0x34, +0x35 |
 | serial length, serial | +0x38, +0x3a | +0x36, +0x38 |
 | ten zero bytes (device form) | +0x45 | +0x43 |
@@ -261,6 +266,12 @@ H's six units the second unit on each phase carries its master's number. This re
 it also gives the `0` seen on the single units and the parallel pair outside the corpus. The 240° file shows the
 number is the phase master's, not the L-phase: its L3 unit carries `5`. Our prepared files are excluded: some
 known-defective early grafts put both blocks in slot (`00`, 0).
+
+**Observed.** On the same blocks, +0x2f is the number of units on the block's phase on the phase master (the block
+whose unit index the flag's low two bits name) and `ff` on the other units of the phase, +0x30 repeats it, and
++0x31 has one bit per unit in the file: `01 01 01` on System F's single unit, `01 01 03` on every pair, `01 01 07`
+on System G, and `02 02 3f` on System H's three phase masters with `ff ff 3f` on its other three units
+(O1LER's reading, mk2vsc-70; `tests/test_claims.py`). `UnitBlock.units_per_phase` and `unit_mask` read them.
 
 **Observed.** The high nibble is `e` or `f` on every format 1.33 block and `5` on both blocks of the format 1.30
 file (System I, bare). **Unknown.** What `5` means and what a 1.30 block with an assistant carries.
@@ -412,7 +423,7 @@ block.
 |---|---|---|
 | +0x00 | u32 `2` | Observed |
 | +0x04 | u32 firmware: 2661556 on System K, 0 on the demo units of System L | Observed |
-| +0x14 (1.33), +0x10 (1.12) | header group, 9 bytes: units per phase, ?, unit mask, three zero bytes, phase byte, flag, unit index | Observed; on System L the same bytes as the unit's `.vms` record (§6.2) |
+| +0x14 (1.33), +0x10 (1.12) | header group, 9 bytes, as at +0x2f in a download (§3.1): units per phase twice, unit mask, three zero bytes, phase byte, flag, unit index | Observed; on System L the same bytes as the unit's `.vms` record (§6.2) |
 | after the group | the rest of the header and the assistant area | Unknown |
 | end − 2304 | schema: 192 ten-byte records, as in `BareSettingInfo` | Observed: scale and offset equal System A's on 190 of the 192 records. The exceptions are 46, whose offset differs as on other 230 V units (mk2vsc-71), and 85 |
 | end − 384 | settings array, u16[192] | Observed: of every offset in the section, the one whose values best fit the file's own schema. 138/138 settings fit on System K and 136/138 on System L (74 and 85 fall outside), against 113 at the next-best offset |

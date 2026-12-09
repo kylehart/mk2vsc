@@ -55,6 +55,9 @@ OFF_NEXT_PTR = 0x0F
 OFF_HEADER_CONST = 0x13
 OFF_UNIT_CONST = 0x17
 OFF_FIRMWARE = 0x1B
+OFF_UNITS_PER_PHASE = 0x2F   # units on the block's phase, on the phase master; 0xff on the others
+OFF_UNITS_PER_PHASE_2 = 0x30  # the same byte again on every block read
+OFF_UNIT_MASK = 0x31     # one bit per unit in the system
 OFF_SLOT_A = 0x35        # phase byte
 OFF_ASSISTANT_FLAG = 0x36
 OFF_SLOT_B = 0x37        # unit index
@@ -257,6 +260,19 @@ class UnitBlock:
     @property
     def unit_index(self) -> int:
         return self.u8(OFF_SLOT_B + self.header_shift)
+
+    @property
+    def units_per_phase(self) -> Optional[int]:
+        """+0x2f: the number of units on the block's phase, on that phase's master; ``None`` on the other units of
+        the phase, which carry 0xff there.  +0x30 holds the same byte on every block read (docs/FORMAT.md 3.1;
+        O1LER, mk2vsc-70)."""
+        v = self.u8(OFF_UNITS_PER_PHASE + self.header_shift)
+        return None if v == 0xFF else v
+
+    @property
+    def unit_mask(self) -> int:
+        """+0x31: one bit per unit in the VE.Bus system, ``(1 << units) - 1`` on every block read (docs/FORMAT.md 3.1)."""
+        return self.u8(OFF_UNIT_MASK + self.header_shift)
 
     @property
     def slot(self) -> tuple:
