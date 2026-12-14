@@ -141,8 +141,20 @@ Setting 2 (absorption) reads scale -100, default 5760, min 4800, max 6400. 189 o
 corpus lie inside their own range; the flags register's "max" is a settable-bits mask. `mk2vsc.schema`
 parses it; docs/FIELDS.md shows each setting's default and range.
 
-**Unknown.** The 2070 bytes after the records: a byte-per-setting attribute table (values 0x80, 0x81,
-0xc0) and an offset-indexed set of variable-length records that each begin `f5 ff 3e 0f` (issue #6).
+**Observed.** The bytes after the records come in three parts (`mk2vsc.schema.tail_parts`, tests/test_schema.py):
+
+| Part | Length | Content | Status |
+|---|---|---|---|
+| attributes | 276 | bytes 0x00, 0x01, 0x50, 0x80, 0x81 and 0xc0 | Observed; meaning Unknown (Inferred by bolchisb/openveconfig, which reverse-engineered VEConfigure: access-related) |
+| length | u16 | the number of bytes after it, to the end of the payload | Observed |
+| grid-info table | the length above | 1792 bytes on Systems A to D; empty on System I | Observed; see below |
+
+The table's byte 2 is a format number and byte 3 a count of grid codes; from byte 5 come that many u16 offsets,
+each pointing inside the table (Observed). `f5 ff 3e 0f` recurs inside the entries. **Inferred**, after
+bolchisb/openveconfig (`pkg/gridcode/checker.go`): each offset is a grid code's entry, whose first byte is the version
+of that code's parameter set; setting 191's low byte is the grid code plus that byte on every complete grid block in
+the corpus (docs/FIELDS.md 191). **Unknown:** bytes 0, 1 and 4 of the table, the rest of each entry, and what the
+attribute bytes mean.
 
 ## 3. `BareSettingData`: one inverter's block
 
@@ -516,6 +528,8 @@ A `.vms` saved before the units were linked (`split_unconfigured`) lists both un
 
 * section grammar, pointer chain contiguous and ending at EOF, every checksum a plain word sum
 * `BareSettingInfo` constant per firmware; `Mk2vscInfo` `"1.33"` on every file but System I's (`"1.30"`)
+* after the schema records: 276 attribute bytes, a u16 counting the bytes after it, then the grid-info table to the
+  end of the payload; the table's u16 offsets, as many as its count byte, all point inside it (§2)
 * serial at +0x3a (+0x38 on the shorter header), a seven-digit firmware number at +0x1b, `3` at +0x13, `0x0180`
   directly before the settings; firmware 2729560 with bits 24..31 clear on every block of Systems A to D
 * assistant flag: low nibble `(phases − 1) << 2 | phase master's unit index` on every device download and GUI
@@ -549,7 +563,8 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 
 **Unknown**
 
-* the bytes after the schema records in `BareSettingInfo` (2070 in a 4001-byte payload)
+* the 276 attribute bytes after the schema records in `BareSettingInfo`, and the grid-info table beyond the
+  version byte of each entry
 * header bytes +0x1f..+0x34 other than those §3.1 marks Observed (+0x22, +0x26, +0x2f to +0x34)
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
