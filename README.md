@@ -17,8 +17,9 @@ machine or a virtual machine. The configuration itself travels as a small binary
 single unit, `.rvms` for parallel and multi-phase systems, downloaded and uploaded through VRM's Remote
 VEConfigure. A Victron Community thread titled "RVSC File Format Specification" asked Victron to publish
 the format so people could write their own editors; it received no answer. When we started (June 2026) we
-found no open-source parser, specification or editor for these files; one has since appeared for the
-single-unit `.rvsc` format (see Related projects below), and the two agree where they overlap.
+found no open-source parser, specification or editor for these files. Two have since appeared (see Related
+projects below): a viewer for the single-unit `.rvsc` format, and a Go port of the VE.Bus tools whose file reader
+builds on this one. Where they overlap with this project, they agree with it.
 
 We operate four two-inverter systems and needed to change charge voltages and Virtual Switch
 thresholds on them remotely, repeatably, and with a record of what changed. This repository is what we
@@ -288,6 +289,12 @@ What this project took from each of them, and where it landed, is in [ACKNOWLEDG
   per-section word sum as `.rvms`.
 * [xcellsior/ve-bus-programming](https://github.com/xcellsior/ve-bus-programming): the same settings
   over an MK3 cable, live, on Linux.
+* [bolchisb/openveconfig](https://github.com/bolchisb/openveconfig) (October 2026): an open-source Go port of
+  VEConfigure, VE.Bus Quick Configure, System Configurator and VEFlash that talks to units over an MK2/MK3 cable,
+  with a desktop app. Its `.rvsc`/`.rvms` reader adapts this project's grammar, checksum and block offsets. It
+  reverse-engineered VEConfigure itself, and its readings of the grid-info table, setting 191 and the unit-block
+  header are cited here where the corpus confirms them. Its own README calls it early development, and no write
+  feature has been recorded on hardware.
 
 ## Acknowledgements
 

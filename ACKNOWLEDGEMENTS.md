@@ -31,6 +31,19 @@ https://github.com/xcellsior/ve-bus-programming
 - The sweep-and-diff method (change one thing in VEConfigure, diff) that is our standard for naming a
   flag bit.
 
+## bolchisb/openveconfig
+https://github.com/bolchisb/openveconfig (MIT, October 2026)
+
+It reverse-engineered VEConfigure; we cite its readings and test what our files can show (issues #95 to #97):
+
+- The split of the bytes after `BareSettingInfo`'s records into attributes, a length and a grid-info table, and
+  the table's format, count and offsets: `schema.tail_parts`, docs/FORMAT.md 2 (issue #6).
+- Setting 191's low byte as the grid code plus the version byte of its grid-info entry, and VEConfigure writing 191
+  last: `schema.grid_version`, `assistants.grid_code_words`, the grid-code check in `validate` and `check`
+  (docs/FIELDS.md 191, docs/SAFETY.md).
+- Names for the unit-block header from +0x13 to +0x37 (section version, VE.Bus long ID, device-version bytes,
+  response character, system record), cited beside each row of docs/FORMAT.md 3.1 (tests/test_unit_header.py).
+
 ## tomjnixon/mk2.py
 https://github.com/tomjnixon/mk2.py
 
