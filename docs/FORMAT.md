@@ -200,7 +200,7 @@ The same System A file, first unit block:
 | +0x4f | u32 | Unix timestamp stamped when the file was generated (each download of unchanged content carries a new value; the GUI stamps its export). Not an acceptance gate: the device accepted older-stamped files with current content | Observed |
 | +0x53 | u32 | zero | Observed |
 | +0x57 | u16 | `0x0180` in every block | Observed; Inferred: the settings array's length in bytes (384 = 192 x 2) |
-| +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code; once one is set, 190 is the loss-of-mains detection and 191 carries the code and a save count, docs/FIELDS.md) | Observed |
+| +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code; once one is set, 190 is the loss-of-mains detection and 191 carries a save count and the code plus the version byte of its grid-info entry, §2 and docs/FIELDS.md) | Observed |
 | +0x1d9 | var | assistant area (§5) | Observed |
 | last 4 | u32 | section checksum (§1.1) | Observed |
 
@@ -542,6 +542,9 @@ A `.vms` saved before the units were linked (`split_unconfigured`) lists both un
 * assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks (4096 on the Quattro); one record per
   block on every ESS download, 704/1152 only on Systems A to D
 * block order not stable; content identical by serial
+* with a grid code set, on every device download and GUI export but those of our byte-grafted installs: 128 and 191
+  carry the same counter, 128's low byte is the code, and 191's low byte is the code plus the first byte of the
+  code's grid-info entry (§2; tests/test_gridcode_words.py)
 * the `.vsc` and `.vms` layouts of §6, on the 18 files of Systems K and L
 
 **Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 3 three-phase, two of three units and one of six; four firmware
@@ -568,7 +571,7 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 * header bytes +0x1f..+0x34 other than those §3.1 marks Observed (+0x22, +0x26, +0x2f to +0x34)
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
-* settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means; what 191's low byte checks (18 for code 17)
+* settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means
 * the `00`/`03` unit index pair on the one parallel file; the flag's high nibble `5` on format 1.30 (§3.1.1)
 * the firmware word's high byte (§3.3): meaning, and whether a device accepts a file that carries it
 * schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 2209 bytes on System I to 4001; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file

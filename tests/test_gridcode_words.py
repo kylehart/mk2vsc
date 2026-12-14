@@ -4,6 +4,7 @@ import collections
 from mk2vsc.sections import RvmsFile
 from mk2vsc.units import unit_blocks, N_SETTINGS
 from mk2vsc.assistants import grid_code_words, parse_assistant_area
+from mk2vsc.schema import grid_table_of
 
 
 def test_settings_array_has_192_entries_and_the_area_starts_after_191(good_files):
@@ -24,13 +25,16 @@ def from_our_grafts(name):
 def test_grid_code_words_carry_the_code_a_counter_and_the_lom_mode(good_files, manifest):
     """docs/FIELDS.md 128 to 191. 190 is 0xffff, 0xfff5 (LOM B) or 0xfff6 (no LOM detection). Wherever 128 is
     written its low byte is the grid code. On every device download and GUI export, our grafts excepted, 191
-    carries 128's high byte (the counter), and its low byte is the code for 1 and 5 and 18 for 17."""
+    carries 128's high byte (the counter), and its low byte is the code plus the first byte of the code's entry in
+    the file's own grid-info table (docs/FORMAT.md 2): 0 for codes 1 and 5, 1 for 17, so 191's low byte reads 1, 5
+    and 18."""
     by_file = {e["file"]: e for e in manifest["entries"]}
-    seen, lom, grafts_disagree = collections.Counter(), collections.Counter(), 0
+    seen, lom, grafts_disagree, versions = collections.Counter(), collections.Counter(), 0, {}
     for name, data in good_files.items():
         authored = by_file[name]["origin"] in ("download", "gui-export")
-        for u in unit_blocks(RvmsFile.parse(data)):
-            w = grid_code_words(u)
+        f = RvmsFile.parse(data)
+        for u in unit_blocks(f):
+            w = grid_code_words(u, grid_table_of(f, u))
             code, w128, w191 = w["grid_code"], w["w128"], w["w191"]
             assert w["w190"] in (0xFFFF, 0xFFF5, 0xFFF6), (name, u.serial, w)
             lom[w["w190"]] += 1
@@ -40,10 +44,39 @@ def test_grid_code_words_carry_the_code_a_counter_and_the_lom_mode(good_files, m
                 grafts_disagree += not w["words_agree"]
             elif authored and code:
                 assert w["words_agree"] and w191 >> 8 == w128 >> 8, (name, u.serial, w)
-                assert w191 & 0xFF == {1: 1, 5: 5, 17: 18}[code], (name, u.serial, w)
+                assert w["version"] is not None and w["check_byte_ok"] and w["pair_ok"], (name, u.serial, w)
+                versions.setdefault(code, set()).add(w["version"])
             seen[w["state"]] += 1
     assert seen["never"] and seen["set"] and seen["residual"], seen
     assert lom[0xFFF6] == 2 and grafts_disagree == 12, (lom, grafts_disagree)
+    assert versions == {1: {0}, 5: {0}, 17: {1}}, versions
+
+
+def with_setting(data, serial, setting_id, value):
+    """The file with one block's setting rewritten and the section checksums recomputed, nothing else changed."""
+    f = RvmsFile.parse(data)
+    u = next(u for u in unit_blocks(f) if u.serial == serial)
+    at = u.section.start + 2 + u.setting_offset(setting_id)
+    edited = bytearray(data)
+    edited[at:at + 2] = value.to_bytes(2, "little")
+    return RvmsFile.parse(bytes(edited)).fixed().to_bytes()
+
+
+def test_the_check_byte_fails_when_191_is_not_the_code_plus_its_version(good_files):
+    """A block whose 191 carries the code without the table's version fails the check byte and the pair."""
+    name = next(n for n, d in good_files.items()
+                if any(u.setting(81) == 17 for u in unit_blocks(RvmsFile.parse(d))))
+    f = RvmsFile.parse(good_files[name])
+    u = next(u for u in unit_blocks(f) if u.setting(81) == 17)
+    w = grid_code_words(u, grid_table_of(f, u))
+    assert w["version"] == 1 and w["check_byte_ok"] and w["pair_ok"], w
+    assert grid_code_words(u)["check_byte_ok"] is None, "without a table nothing is claimed"
+
+    edited = RvmsFile.parse(with_setting(good_files[name], u.serial, 191, (u.setting(191) & 0xFF00) | 17))
+    v = next(v for v in unit_blocks(edited) if v.serial == u.serial)
+    bad = grid_code_words(v, grid_table_of(edited, v))
+    assert bad["words_agree"] and bad["check_byte_ok"] is False and not bad["pair_ok"], bad
+    assert "not the grid code plus its table version (1)" in bad["summary"]
 
 
 def test_systems_a_to_d_grid_code_words_take_only_these_values(home_files):

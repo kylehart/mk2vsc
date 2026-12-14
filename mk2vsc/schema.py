@@ -129,6 +129,33 @@ def grid_table_offsets(grid_table: bytes) -> List[int]:
     return list(struct.unpack_from("<%dH" % n, grid_table, GRID_TABLE_OFFSETS))
 
 
+def grid_version(grid_table: bytes, code: int) -> Optional[int]:
+    """The first byte of grid code ``code``'s entry in a grid-info table, or None when the table has no entry for
+    it (an empty or short table, format 0, a code beyond the count, an offset outside the table).
+
+    Setting 191's low byte is the grid code plus this byte on every complete grid block in the corpus
+    (tests/test_gridcode_words.py, docs/FIELDS.md 191).  Reading it as the version of the code's parameter set is
+    bolchisb/openveconfig's (``ParamSetVersion``, pkg/gridcode/checker.go), reverse-engineered from VEConfigure.
+    """
+    offsets = grid_table_offsets(grid_table)
+    if not offsets or grid_table[GRID_TABLE_FORMAT] < 1 or not 0 <= code < len(offsets):
+        return None
+    off = offsets[code]
+    return grid_table[off] if off < len(grid_table) else None
+
+
+def grid_table_of(f: RvmsFile, u) -> Optional[bytes]:
+    """The grid-info table a unit block reads: that of the ``BareSettingInfo`` whose firmware is the block's second
+    firmware word (+0x22 names one of the file's schemas on every block, docs/FORMAT.md 3.4), else the first.
+    None when the file has no schema or its tail does not split (``tail_parts``)."""
+    payloads = schema_payloads(f)
+    if not payloads:
+        return None
+    p = next((p for p in payloads if firmware_of_schema(p) == u.firmware_version_2), payloads[0])
+    parts = tail_parts(p)
+    return parts[1] if parts else None
+
+
 def schema_payloads(f: RvmsFile) -> List[bytes]:
     """The payload of every ``BareSettingInfo`` section, in file order.  One in every file from Systems A to D;
     a file from another system carries two (mk2vsc-72)."""
