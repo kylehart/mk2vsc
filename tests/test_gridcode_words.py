@@ -3,7 +3,9 @@ import collections
 
 from mk2vsc.sections import RvmsFile
 from mk2vsc.units import unit_blocks, N_SETTINGS
-from mk2vsc.assistants import grid_code_words, parse_assistant_area
+from mk2vsc.assistants import grid_code_words, grid_pair_problem, parse_assistant_area
+from mk2vsc.cli import main
+from mk2vsc.qualify import Intent, qualify_bytes
 from mk2vsc.schema import grid_table_of
 
 
@@ -169,3 +171,42 @@ def test_gui_ess_record_lengths_unchanged_under_the_new_model(home_files, manife
             assert a["kind"] == "records"
             lengths[a["records"][0]["length"]] += 1
     assert set(lengths) == {704, 1152}, lengths
+
+
+def test_no_device_download_or_gui_export_fails_the_grid_pair_check_but_our_grafts(good_files, manifest):
+    """validate and check fail a block whose grid-code words fail ``pair_ok``.  On the corpus that is only the
+    downloads of our byte-grafted installs (and files we prepared); no file a working system produced trips it."""
+    by_file = {e["file"]: e for e in manifest["entries"]}
+    tripped = set()
+    for name, data in good_files.items():
+        if by_file[name]["origin"] not in ("download", "gui-export"):
+            continue
+        f = RvmsFile.parse(data)
+        for u in unit_blocks(f):
+            if grid_pair_problem(grid_code_words(u, grid_table_of(f, u))):
+                assert from_our_grafts(name), (name, u.serial)
+                tripped.add(name)
+    assert set(GRAFTED) <= tripped, tripped
+
+
+def test_validate_and_check_fail_the_2026_09_04_change(good_files, tmp_path, capsys):
+    """docs/HISTORY.md 2026-09-04, issue #49: a GUI-authored download with only 191 changed to 0xff00 on one
+    inverter.  The device stored it and the inverters sat in Fault; validate and check now refuse it."""
+    name = GUI_AUTHORED[2]                       # System A, grid code 1, 128 = 191 = 0x0101
+    data = good_files[name]
+    serial = unit_blocks(RvmsFile.parse(data))[0].serial
+    p = tmp_path / "unedited.rvms"
+    p.write_bytes(data)
+    assert main(["validate", str(p)]) == 0
+    ok, results = qualify_bytes(data, Intent(settings={}))
+    assert not any("grid-code words" in m for _, m in results), results
+
+    edited = with_setting(data, serial, 191, 0xFF00)
+    assert RvmsFile.parse(edited).all_checksums_ok
+    p.write_bytes(edited)
+    capsys.readouterr()
+    assert main(["validate", str(p)]) == 1
+    out = capsys.readouterr().out
+    assert f"BAD {p} {serial} grid-code words: 128 (0x0101) and 191 (0xff00) disagree" in out, out
+    ok, results = qualify_bytes(edited, Intent(settings={}))
+    assert not ok and any(r == "FAIL" and serial in m and "grid-code words" in m for r, m in results), results

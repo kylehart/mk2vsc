@@ -178,6 +178,18 @@ def grid_code_words(u: UnitBlock, grid_table: Optional[bytes] = None) -> Dict:
             "pair_ok": state != "set" or (agree and check_ok is not False)}
 
 
+def grid_pair_problem(w: Dict) -> Optional[str]:
+    """Why a block's grid-code words fail ``pair_ok``, for ``validate`` and ``check``; None when they pass."""
+    if w["pair_ok"]:
+        return None
+    if not w["words_agree"]:
+        what = f"128 ({w['w128']:#06x}) and 191 ({w['w191']:#06x}) disagree on the counter or the code"
+    else:
+        what = f"191 ({w['w191']:#06x}) is not grid code {w['grid_code']} plus its table version {w['version']}"
+    return (f"grid-code words: {what}, the state an unfinished grid-code write leaves; on 2026-09-04 such a pair "
+            f"held System A's inverters in Fault (docs/HISTORY.md)")
+
+
 #: Setting 190, the loss-of-mains detection chosen with the grid code (docs/FIELDS.md 190).
 LOM = {0xFFF5: "LOM type B", 0xFFF6: "no LOM detection"}
 

@@ -70,7 +70,8 @@ refused for that, which rules out (a). Reading (b) is untested (an archived file
 attempt).
 
 What to do: download fresh, rebuild your edit on that file, upload; a fresh download carries the device's
-current grid-code words. The writer refuses settings 81, 128, 129-189, 190 and 191 (`fields.GRID_CODE_LOCKED`). If the system is
+current grid-code words. `mk2vsc validate` and `mk2vsc check` fail a file whose 128/191 pair does not fit
+(docs/SAFETY.md). The writer refuses settings 81, 128, 129-189, 190 and 191 (`fields.GRID_CODE_LOCKED`). If the system is
 in error 10, see below.
 
 ### mk2vsc-47  "More than one unknown unit detected"

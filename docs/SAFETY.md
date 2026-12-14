@@ -112,7 +112,15 @@ System A, ESS running, grid code set, took a device-form file that changed only 
 output was dead, and with it the Wi-Fi the GX reaches the network through, for about 17 hours, until someone on
 site switched the loads to bypass. Uploading the pre-change download unmodified brought the inverters back within
 two minutes ("Success", no reset). Inferred: the inconsistent 128/191 pair held them in Fault (issue #49;
-docs/HISTORY.md, 2026-09-04 evening).
+docs/HISTORY.md, 2026-09-04 evening). The 08-14 rollback on the same system, whose 191 also read 0xff00 against
+the device's words, was accepted and left the system not running (docs/ESS_INJECTION.md).
+
+`mk2vsc validate` and `mk2vsc check` fail a block that carries a grid code whose 128 and 191 disagree on the count
+or the code, or whose 191 low byte is not the grid code plus the version byte of its entry in the file's grid-info
+table (docs/FIELDS.md 191). bolchisb/openveconfig reads VEConfigure as writing 191 last, after the code, 128 and
+the parameter words, so this is the state an unfinished grid-code write leaves. On the corpus the check trips
+only on the downloads of our byte-grafted installs and the files we prepared for them, never on a file a working
+system produced (`tests/test_gridcode_words.py`).
 
 While a named grid code is selected (setting 81 above 1), VEConfigure also locks the settings its Grid tab governs:
 inverter output voltage (5), system frequency (62), and the AC input low and high disconnect and connect levels (44
