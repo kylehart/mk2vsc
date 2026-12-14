@@ -5,19 +5,29 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mk2vsc"
 version = "0.10.0"
-description = "Read, verify, edit and diff Victron VEConfigure .rvms configuration files without VEConfigure"
+description = "Open-source tool to read, verify, edit and diff Victron VEConfigure .rvsc and .rvms configuration files for MultiPlus and Quattro inverter/chargers on macOS, Linux and Windows, without VEConfigure"
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [{name = "Kyle Hart"}]
-keywords = ["victron", "veconfigure", "rvms", "rvsc", "ve.bus", "multiplus", "quattro", "ess"]
+keywords = [
+  "victron", "victron energy", "veconfigure", "veconfigure alternative", "remote veconfigure",
+  "rvsc", "rvms", "ve.bus", "multiplus", "multiplus-ii", "quattro", "inverter charger", "ess",
+  "vrm", "venus os", "gx", "mk2vsc", "open source", "file format", "reverse engineering",
+  "macos", "linux",
+]
 classifiers = [
   "Development Status :: 3 - Alpha",
+  "Environment :: Console",
   "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
   "Intended Audience :: System Administrators",
   "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
   "Topic :: System :: Hardware",
+  "Topic :: Utilities",
 ]
 dependencies = []
 
