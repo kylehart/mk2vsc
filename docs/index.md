@@ -1,12 +1,12 @@
 ---
-title: "mk2vsc: Victron VEConfigure .rvms and .rvsc files without VEConfigure"
-description: "Read, validate, decode, diff and edit Victron VEConfigure .rvms configuration files on macOS, Linux or Windows, without VEConfigure. File format, checksum, settings table, error codes."
+title: "mk2vsc: open-source tool for Victron VEConfigure .rvsc and .rvms files"
+description: "Open source: read, validate, decode, diff and edit Victron VEConfigure .rvsc and .rvms configuration files for MultiPlus and Quattro on macOS, Linux or Windows, without VEConfigure. File format, checksum, settings table, error codes."
 ---
 
 # mk2vsc
 
-Read, validate, decode, diff and edit the `.rvms` configuration files that Victron's VRM Remote
-VEConfigure downloads from a MultiPlus or Quattro system, on macOS, Linux or Windows, without
+An open-source tool to read, validate, decode, diff and edit the `.rvsc` and `.rvms` configuration files
+that Victron's VRM Remote VEConfigure downloads from a MultiPlus or Quattro system, on macOS, Linux or Windows, without
 VEConfigure. Zero-dependency Python library and command line.
 
 ```
