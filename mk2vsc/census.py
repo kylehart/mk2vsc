@@ -6,7 +6,7 @@ from typing import Tuple
 from .sections import RvmsFile, RvmsParseError
 from .units import unit_blocks, check_layout, high_byte_note, firmware_note
 from .assistants import parse_assistant_area, grid_code_words
-from .schema import schema_of, schema_payloads, firmware_of_schema, firmware_word_of_schema
+from .schema import schema_of, schema_payloads, firmware_of_schema, firmware_word_of_schema, grid_table_of
 from .fields import fitted
 
 KEY_SETTINGS = [2, 3, 4, 5, 6, 11, 54, 58, 62, 64, 65]
@@ -50,7 +50,7 @@ def census_text(data: bytes, name: str) -> Tuple[str, bool]:
                  f"format {version}, schema {schema_txt}, {len(units)} inverter(s)")
     for u in units:
         asst = parse_assistant_area(u)
-        gcw = grid_code_words(u)
+        gcw = grid_code_words(u, grid_table_of(f, u))
         in_range = ""
         if sch is not None:
             from .align import check as align_check

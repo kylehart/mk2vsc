@@ -21,8 +21,10 @@ and 55.20), charge current (0 to 35 A on this model), output voltage (95 to 128 
 is the mask of settable bits.  189 of the 190 bounded settings (0 to 189) in the corpus fall inside their own [min, max]; the
 exception is that flags mask.
 
-The bytes after the records (2070 in a 4001-byte payload: a per-setting attribute byte table and an offset-indexed set of
-variable-length ``f5 ff 3e 0f`` records) are not decoded; see issue #6.
+The bytes after the records come in three parts (``tail_parts``; docs/FORMAT.md section 2, issue #6): 276 attribute
+bytes, not decoded; a u16 that counts the bytes after it; and a grid-info table that runs to the end of the payload
+(1792 bytes on Systems A to D, empty on System I).  The table starts with a format byte at 2 and a grid-code count at
+3, then one u16 offset per grid code, each pointing at that code's entry inside the table.
 
 ``HEADER_LEN``, ``RECORD_LEN`` and ``N_RECORDS`` are the values Observed on the corpus firmware (2729560) and
 on every file run through tools/validate_dir.py (10 files, four firmware families, format 1.30 to 1.33; the
@@ -38,7 +40,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from .sections import RvmsFile, SECTION_INFO, SectionTooShort, ConflictingSchemas
 
@@ -46,6 +48,8 @@ HEADER_LEN = 11
 RECORD_LEN = 10
 N_RECORDS = 192
 SCHEMA_LEN = HEADER_LEN + N_RECORDS * RECORD_LEN     # 1931: the payload length the 192-record schema needs
+ATTRIBUTES_LEN = 276      # the attribute bytes between the records and the grid-info table's length (issue #6)
+GRID_TABLE_FORMAT, GRID_TABLE_COUNT, GRID_TABLE_OFFSETS = 2, 3, 5    # table bytes: format, grid codes, first offset
 
 
 @dataclass(frozen=True)
@@ -98,6 +102,58 @@ def parse_schema(info_payload: bytes) -> List[SettingInfo]:
         scale, offset, dflt, mn, mx = struct.unpack_from("<hhHHH", info_payload, o)
         out.append(SettingInfo(n, scale, offset, dflt, mn, mx))
     return out
+
+
+def tail_parts(info_payload: bytes) -> Optional[Tuple[bytes, bytes]]:
+    """The bytes after the 192 records, as ``(attributes, grid_table)``.
+
+    Observed on every corpus section: 276 attribute bytes, then a u16 equal to the number of bytes after it, then
+    the grid-info table, which runs to the end of the payload.  None when a payload does not have that shape, so
+    nothing is read from a guessed boundary.  Reading the settings never needs it.
+    """
+    tail = info_payload[SCHEMA_LEN:]
+    at = ATTRIBUTES_LEN
+    if len(info_payload) < SCHEMA_LEN or len(tail) < at + 2 or struct.unpack_from("<H", tail, at)[0] != len(tail) - at - 2:
+        return None
+    return tail[:at], tail[at + 2:]
+
+
+def grid_table_offsets(grid_table: bytes) -> List[int]:
+    """The u16 offset of each grid code's entry, from byte 5 on; as many as the count at byte 3.  Empty for an
+    empty table or one too short for its own count."""
+    if len(grid_table) < GRID_TABLE_OFFSETS:
+        return []
+    n = grid_table[GRID_TABLE_COUNT]
+    if len(grid_table) < GRID_TABLE_OFFSETS + 2 * n:
+        return []
+    return list(struct.unpack_from("<%dH" % n, grid_table, GRID_TABLE_OFFSETS))
+
+
+def grid_version(grid_table: bytes, code: int) -> Optional[int]:
+    """The first byte of grid code ``code``'s entry in a grid-info table, or None when the table has no entry for
+    it (an empty or short table, format 0, a code beyond the count, an offset outside the table).
+
+    Setting 191's low byte is the grid code plus this byte on every complete grid block in the corpus
+    (tests/test_gridcode_words.py, docs/FIELDS.md 191).  Reading it as the version of the code's parameter set is
+    bolchisb/openveconfig's (``ParamSetVersion``, pkg/gridcode/checker.go), reverse-engineered from VEConfigure.
+    """
+    offsets = grid_table_offsets(grid_table)
+    if not offsets or grid_table[GRID_TABLE_FORMAT] < 1 or not 0 <= code < len(offsets):
+        return None
+    off = offsets[code]
+    return grid_table[off] if off < len(grid_table) else None
+
+
+def grid_table_of(f: RvmsFile, u) -> Optional[bytes]:
+    """The grid-info table a unit block reads: that of the ``BareSettingInfo`` whose firmware is the block's second
+    firmware word (+0x22 names one of the file's schemas on every block, docs/FORMAT.md 3.4), else the first.
+    None when the file has no schema or its tail does not split (``tail_parts``)."""
+    payloads = schema_payloads(f)
+    if not payloads:
+        return None
+    p = next((p for p in payloads if firmware_of_schema(p) == u.firmware_version_2), payloads[0])
+    parts = tail_parts(p)
+    return parts[1] if parts else None
 
 
 def schema_payloads(f: RvmsFile) -> List[bytes]:

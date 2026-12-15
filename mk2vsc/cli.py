@@ -17,7 +17,7 @@ More:
     mk2vsc diff      A B                 what differs between any two files, by inverter serial
     mk2vsc history   FILE...             dated change log mined from a folder of old downloads
     mk2vsc census    FILE...             the report to paste into an issue: does the format model hold on your file?
-    mk2vsc validate  FILE...             structure and checksums only (sections and assistant programs)
+    mk2vsc validate  FILE...             structure and checksums only (sections, assistant programs, grid-code words)
     mk2vsc fields                        the settings table with confidence levels and aliases
     mk2vsc experimental ...              assistant (ESS) injection experiments; read docs/ESS_INJECTION.md first
 
@@ -35,11 +35,12 @@ from . import __version__
 from .sections import RvmsFile, RvmsParseError
 from .parity import parity_report_bytes
 from .units import unit_blocks
+from .schema import grid_table_of
 from .fields import FIELDS, ALIASES, lookup, CONFIRMED, HIGH
 from .writer import WriteRefused, untested_on_hardware, untested_notice
 from .diff import diff_files, render as render_diff
 from .qualify import Intent, qualify_file, render as render_qual
-from .assistants import parse_assistant_area, grid_code_words, program_trailer
+from .assistants import parse_assistant_area, grid_code_words, grid_pair_problem, program_trailer
 from .history import load_snapshots, changes as history_changes, render as render_history
 from . import api, vsc
 
@@ -303,6 +304,10 @@ def cmd_validate(a):
                 print(f"{'OK ' if prog['ok'] else 'BAD'} {p} {u.serial} assistant program "
                       f"stored={prog['stored']} computed={prog['computed']}")
             if prog and not prog["ok"]:
+                programs_ok, rc = False, 1
+            problem = grid_pair_problem(grid_code_words(u, grid_table_of(f, u)))
+            if problem:
+                print(f"BAD {p} {u.serial} {problem}")
                 programs_ok, rc = False, 1
         if f.all_checksums_ok and programs_ok:
             what = ".vsc, one unit" if kind == "vsc" else f"{len(f.unit_sections)} inverters"

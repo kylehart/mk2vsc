@@ -38,6 +38,7 @@ import re
 import struct
 from typing import Dict, Iterable, List, Optional
 
+from .schema import grid_version
 from .units import UnitBlock
 
 CONTAINER_SIG = b"\xa7\xfe\x00\x00\x57\x01"
@@ -138,7 +139,7 @@ def parse_assistant_area(u: UnitBlock) -> Dict:
     return out
 
 
-def grid_code_words(u: UnitBlock) -> Dict:
+def grid_code_words(u: UnitBlock, grid_table: Optional[bytes] = None) -> Dict:
     """Settings 81, 128, 190 and 191: the grid-code words, with the state the corpus supports.
 
     state: ``never`` (81 = 0 and all three words 0xffff: no grid code was ever applied), ``set`` (81 is a grid
@@ -149,6 +150,12 @@ def grid_code_words(u: UnitBlock) -> Dict:
     true when 191 carries the same counter and 128's low byte is the grid code, as on every device download and
     GUI export in the corpus except those of our byte-grafted installs (docs/FIELDS.md 128 to 191). ``lom`` names
     setting 190's loss-of-mains detection where it is known.
+
+    Given the file's grid-info table (``schema.grid_table_of``), ``version`` is the first byte of the grid code's
+    entry and ``check_byte_ok`` says whether 191's low byte is the code plus that byte, modulo 256, as on the same
+    blocks (docs/FIELDS.md 191); both are None when there is no code or no entry to read.  ``pair_ok`` is false
+    only on a block with a grid code set whose words disagree or whose check byte is wrong: the state an
+    unfinished grid-code write leaves (docs/FIELDS.md 191, issue #49).
     """
     s81, s128, s190, s191 = (u.setting(i) for i in (81, 128, 190, 191))
     words = f"128={s128:#06x} 190={s190:#06x} 191={s191:#06x}"
@@ -159,10 +166,28 @@ def grid_code_words(u: UnitBlock) -> Dict:
     else:
         state, summary = "set", f"grid code {s81} ({words})"
     agree = s128 != 0xFFFF and (s128 >> 8) == (s191 >> 8) and (s128 & 0xFF) == s81
+    version = grid_version(grid_table, s81) if grid_table is not None and state == "set" else None
+    check_ok = None if version is None else (s191 & 0xFF) == (s81 + version) % 256
     if state == "set" and not agree:
         summary += "; 128 and 191 disagree (counter or code), seen only on our byte-grafted installs"
+    elif state == "set" and check_ok is False:
+        summary += f"; 191's low byte is not the grid code plus its table version ({version})"
     return {"grid_code": s81, "w128": s128, "w190": s190, "w191": s191, "state": state, "summary": summary,
-            "counter": None if s128 == 0xFFFF else s128 >> 8, "lom": LOM.get(s190), "words_agree": agree}
+            "counter": None if s128 == 0xFFFF else s128 >> 8, "lom": LOM.get(s190), "words_agree": agree,
+            "version": version, "check_byte_ok": check_ok,
+            "pair_ok": state != "set" or (agree and check_ok is not False)}
+
+
+def grid_pair_problem(w: Dict) -> Optional[str]:
+    """Why a block's grid-code words fail ``pair_ok``, for ``validate`` and ``check``; None when they pass."""
+    if w["pair_ok"]:
+        return None
+    if not w["words_agree"]:
+        what = f"128 ({w['w128']:#06x}) and 191 ({w['w191']:#06x}) disagree on the counter or the code"
+    else:
+        what = f"191 ({w['w191']:#06x}) is not grid code {w['grid_code']} plus its table version {w['version']}"
+    return (f"grid-code words: {what}, the state an unfinished grid-code write leaves; on 2026-09-04 such a pair "
+            f"held System A's inverters in Fault (docs/HISTORY.md)")
 
 
 #: Setting 190, the loss-of-mains detection chosen with the grid code (docs/FIELDS.md 190).

@@ -351,10 +351,16 @@ FIELDS: List[Field] = [
        "rtti + xcellsior + ours + contributed"),
     _f(191, "grid_settings_valid_checker_b", "GridSettingsValidCheckerB", 1, "", MEDIUM,
        "Grid-code word C. 0xffff on blocks that never had a grid code. High byte: the same counter as 128's (see 128). Low byte: "
-       "the grid code for codes 0, 1 and 5 and 18 for code 17 (Inferred: a check value, not a copy). So 128 == 191 for codes "
-       "0, 1 and 5 and 191 = 128 + 1 for 17. 0 or 0xff00 on bare blocks after a grid code was removed. "
+       "the grid code plus the first byte of that code's entry in the file's own grid-info table (docs/FORMAT.md 2), modulo 256, "
+       "on every block with a grid code set in every device download and GUI export except the downloads of our byte-grafted "
+       "installs. That byte is 0 for codes 1 and 5 and 1 for 17, so 128 == 191 for codes 1 and 5 and 191 = 128 + 1 for 17 "
+       "(schema.grid_version, assistants.grid_code_words). Inferred, after bolchisb/openveconfig (reverse-engineered from "
+       "VEConfigure): the byte is the version of the code's parameter set, and VEConfigure writes 191 last, after the code, 128 "
+       "and the parameter words, so a write that stops partway leaves 128 and 191 disagreeing; such a pair held System A's "
+       "inverters in Fault on 2026-09-04 (docs/HISTORY.md, issue #49). 0 or 0xff00 on bare blocks after a grid code was removed. "
        "Refused by set_settings with no override (GRID_CODE_LOCKED; docs/SAFETY.md, docs/HISTORY.md 2026-09-04).",
-       f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus; contributed toggle chain (mk2vsc-70).",
+       f"{RT}; xcellsior FINDINGS 7.4 (1 / 257 / residual 512); corpus and each file's grid-info table "
+       "(tests/test_gridcode_words.py); bolchisb/openveconfig issue 9 and ParamSetVersion; contributed toggle chain (mk2vsc-70).",
        "65535, 1, 257, 513, 769, 65281, 0, 65280, 18, 274, 786, 1042, 1280, 5, 261, 517", "rtti + xcellsior + ours + contributed"),
 ]
 FIELDS += [_f(n, f"not_defined_yet_{127 - n}", EPROM_NAMES[n], 1, "", UNKNOWN, "Reserved slot; 0 on every block.", RT, "0", "rtti") for n in range(90, 128)]

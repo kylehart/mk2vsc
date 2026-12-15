@@ -4,7 +4,8 @@ setting).  These tests pin what we claim about it, on every fixture.
 """
 from mk2vsc.sections import RvmsFile
 from mk2vsc.units import unit_blocks
-from mk2vsc.schema import schema_of, parse_schema, N_RECORDS, firmware_of_schema
+from mk2vsc.schema import (schema_of, parse_schema, N_RECORDS, firmware_of_schema, schema_payloads, tail_parts,
+                           grid_table_offsets, SCHEMA_LEN, ATTRIBUTES_LEN, GRID_TABLE_FORMAT, GRID_TABLE_OFFSETS)
 from mk2vsc.fields import FIELDS, BY_ID, CONFIRMED, HIGH, MEDIUM, fitted, follows_schema
 
 
@@ -129,3 +130,42 @@ def test_setting_46_offset_follows_the_unit_voltage(good_files, manifest):
         seen.setdefault(system[name], set()).add(schema_of(RvmsFile.parse(data))[46].offset)
     seen.pop("extra", None)
     assert seen == {**{s: {100} for s in "ABCDI"}, **{s: {200} for s in "EFGH"}}
+
+
+ATTRIBUTE_VALUES = {0x00, 0x01, 0x50, 0x80, 0x81, 0xC0}
+
+
+def test_the_bytes_after_the_records_are_attributes_a_length_and_a_grid_table(good_files):
+    """docs/FORMAT.md section 2 (issue #6): on every BareSettingInfo section, 276 attribute bytes, then a u16 equal
+    to the number of bytes after it, then the grid-info table to the end of the payload.  A non-empty table holds
+    a format byte, a count of grid codes, and that many u16 offsets, each pointing inside the table."""
+    lengths = set()
+    for name, data in good_files.items():
+        for p in schema_payloads(RvmsFile.parse(data)):
+            parts = tail_parts(p)
+            assert parts is not None, name
+            attributes, table = parts
+            assert len(attributes) == ATTRIBUTES_LEN, name
+            assert SCHEMA_LEN + ATTRIBUTES_LEN + 2 + len(table) == len(p), name
+            assert set(attributes) <= ATTRIBUTE_VALUES, (name, sorted(set(attributes) - ATTRIBUTE_VALUES))
+            lengths.add(len(table))
+            if table:
+                offsets = grid_table_offsets(table)
+                assert table[GRID_TABLE_FORMAT] >= 1 and offsets, (name, table[:6].hex())
+                assert all(GRID_TABLE_OFFSETS + 2 * len(offsets) <= o < len(table) for o in offsets), (name, offsets)
+    assert 0 in lengths and 1792 in lengths, lengths
+
+
+def test_systems_a_to_d_carry_a_1792_byte_grid_table(home_files):
+    for name, data in home_files.items():
+        for p in schema_payloads(RvmsFile.parse(data)):
+            assert len(tail_parts(p)[1]) == 1792, name
+
+
+def test_a_tail_whose_length_word_does_not_fit_is_not_split(good_files):
+    """No boundary is guessed: a length word that does not count the bytes after it gives None."""
+    p = schema_payloads(RvmsFile.parse(next(iter(good_files.values()))))[0]
+    at = SCHEMA_LEN + ATTRIBUTES_LEN
+    broken = p[:at] + bytes([p[at] ^ 0x01]) + p[at + 1:]
+    assert tail_parts(p) is not None and tail_parts(broken) is None
+    assert tail_parts(p[:SCHEMA_LEN]) is None

@@ -27,10 +27,10 @@ from typing import Dict, List, Optional, Tuple
 from .sections import RvmsFile
 from .units import units_by_serial, check_layout
 from .fields import lookup, FIELDS, CONFIRMED, HIGH, fitted
-from .schema import schema_of
+from .schema import grid_table_of, schema_of
 from .align import check as align_check
 from .limits import at_limits
-from .assistants import program_trailer
+from .assistants import grid_code_words, grid_pair_problem, program_trailer
 
 EPS = 0.005
 
@@ -100,6 +100,10 @@ def qualify_bytes(data: bytes, intent: Intent) -> Tuple[bool, List[Tuple[str, st
             ok = False
             results.append(("FAIL", f"{u.serial}: assistant program checksum stale (stored {prog['stored']}, computed "
                                     f"{prog['computed']}); a stale one stopped the inverters with VE.Bus error 6"))
+        problem = grid_pair_problem(grid_code_words(u, grid_table_of(f, u)))
+        if problem:
+            ok = False
+            results.append(("FAIL", f"{u.serial}: {problem}"))
 
     agree_names = [x.name for x in FIELDS if x.confidence in (CONFIRMED, HIGH) and x.bits is None]
     for extra in intent.agreement_fields or []:

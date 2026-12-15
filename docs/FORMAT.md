@@ -124,7 +124,7 @@ the block layout are the same under all four.
 **Observed.** `BareSettingInfo`'s payload is byte-identical in every file of one firmware (4001 bytes on Systems A
 to D, firmware 2729560; 3970 on System E, 2209 on System I); files of other firmwares carry their own. It is the settings
 schema for the firmware, the same record Victron's MK2 protocol returns for `CommandGetSettingInfo`
-(document 'Interfacing with VE.Bus products, MK2 Protocol 3.14', section 7.3.8): an 11-byte header (`04 00 00 00` | u32 firmware 2729560 | `02 80 07`), then 192
+(document 'Interfacing with VE.Bus products, MK2 Protocol 3.14', section 7.3.8): an 11-byte header (`04 00 00 00` | u32 firmware 2729560 | `02 80 07`; the `02`, byte 8, is the +0x2e byte of every unit block, §3.1), then 192
 records of 10 bytes, one per setting ID:
 
 ```
@@ -141,8 +141,20 @@ Setting 2 (absorption) reads scale -100, default 5760, min 4800, max 6400. 189 o
 corpus lie inside their own range; the flags register's "max" is a settable-bits mask. `mk2vsc.schema`
 parses it; docs/FIELDS.md shows each setting's default and range.
 
-**Unknown.** The 2070 bytes after the records: a byte-per-setting attribute table (values 0x80, 0x81,
-0xc0) and an offset-indexed set of variable-length records that each begin `f5 ff 3e 0f` (issue #6).
+**Observed.** The bytes after the records come in three parts (`mk2vsc.schema.tail_parts`, tests/test_schema.py):
+
+| Part | Length | Content | Status |
+|---|---|---|---|
+| attributes | 276 | bytes 0x00, 0x01, 0x50, 0x80, 0x81 and 0xc0 | Observed; meaning Unknown (Inferred by bolchisb/openveconfig, which reverse-engineered VEConfigure: access-related) |
+| length | u16 | the number of bytes after it, to the end of the payload | Observed |
+| grid-info table | the length above | 1792 bytes on Systems A to D; empty on System I | Observed; see below |
+
+The table's byte 2 is a format number and byte 3 a count of grid codes; from byte 5 come that many u16 offsets,
+each pointing inside the table (Observed). `f5 ff 3e 0f` recurs inside the entries. **Inferred**, after
+bolchisb/openveconfig (`pkg/gridcode/checker.go`): each offset is a grid code's entry, whose first byte is the version
+of that code's parameter set; setting 191's low byte is the grid code plus that byte on every complete grid block in
+the corpus (docs/FIELDS.md 191). **Unknown:** bytes 0, 1 and 4 of the table, the rest of each entry, and what the
+attribute bytes mean.
 
 ## 3. `BareSettingData`: one inverter's block
 
@@ -167,14 +179,14 @@ The same System A file, first unit block:
 |---|---|---|---|
 | +0x00 | 15 | `BareSettingData` | Observed |
 | +0x0f | u32 | next-section pointer (see grammar) | Observed |
-| +0x13 | u32 | value 3 in every block | Observed; meaning Unknown |
-| +0x17 | u32 | per-unit constant; bytes +0x18..0x19 track the serial's date code (2022-built units → `19`, 2024-built units → `1b`) | Observed; Inferred: hardware revision / production batch, not firmware |
+| +0x13 | u32 | value 3 in every block. bolchisb/openveconfig reads it as the section's version (1 to 3 exist; 3 adds +0x1f and +0x20) | Observed; meaning Unknown |
+| +0x17 | u32 | per-unit constant: one value per serial, shared with no other, on every device download and GUI export (tests/test_unit_header.py); bytes +0x18..0x19 track the serial's date code (2022-built units → `19`, 2024-built units → `1b`). bolchisb/openveconfig reads it as the unit's VE.Bus long ID | Observed; Inferred: identifies the unit, not its firmware |
 | +0x1b | u32 | firmware word: low 24 bits = the seven-digit firmware number (2729560 = "v560" on the corpus); the high byte is 0 on every corpus block (§3.3) | Observed |
-| +0x1f | 3 | `ff 01 01` on every block of Systems A to H, `ff 00 01` on System I | Observed; meaning Unknown |
+| +0x1f | 3 | `ff 01 01` on every block of Systems A to H, `ff 00 01` on System I. bolchisb/openveconfig reads a letter index, the configuration-protocol byte and an identify flag | Observed; meaning Unknown |
 | +0x22 | u32 | second firmware word (`firmware_version_2`): its low 24 bits are the firmware of one of the file's `BareSettingInfo` sections on every block; equal to +0x1b on most blocks (below) | Observed |
-| +0x26 | u16 | `6`: the number of header bytes that follow it before +0x2e (`4` on the shorter header, below) | Observed; Inferred (jonrisby, mk2vsc-70): a declared length |
-| +0x28 | 6 | e.g. `08 19 00 00 fa 1b` | Unknown |
-| +0x2e | u8 | `02` on Systems A to E, `2f` on F to H (`03` on System I, at +0x2c) | Observed; meaning Unknown |
+| +0x26 | u16 | `6`: the number of header bytes that follow it before +0x2e (`4` on the shorter header, below). bolchisb/openveconfig reads it as the length of the device-version bytes | Observed; Inferred (jonrisby, mk2vsc-70): a declared length |
+| +0x28 | 6 | e.g. `08 19 00 00 fa 1b`. bolchisb/openveconfig reads device-version bytes, bit 2 of the second marking internal NS protection (grid code 5 rather than 4) | Unknown |
+| +0x2e | u8 | `02` on Systems A to E, `2f` on F to H (`03` on System I, at +0x2c): on every block, byte 8 of the file's `BareSettingInfo` header (§2). bolchisb/openveconfig reads the unit's response character | Observed; meaning Unknown |
 | +0x2f | u8 | units on the block's phase, on the phase master (`units_per_phase`); `ff` on the other units of the phase | Observed |
 | +0x30 | u8 | the same byte as +0x2f | Observed; meaning Unknown |
 | +0x31 | u8 | unit mask: one bit per unit in the system, `(1 << units) − 1`: `01`, `03`, `07`, `3f` (`unit_mask`) | Observed |
@@ -186,11 +198,14 @@ The same System A file, first unit block:
 | +0x3a | 11 | ASCII inverter serial `HQ...` | Observed |
 | +0x45 | 10 | zeros (device form); see §4 for the upload form | Observed |
 | +0x4f | u32 | Unix timestamp stamped when the file was generated (each download of unchanged content carries a new value; the GUI stamps its export). Not an acceptance gate: the device accepted older-stamped files with current content | Observed |
-| +0x53 | u32 | zero | Observed |
+| +0x53 | u32 | zero on every device-form block (bolchisb/openveconfig reads +0x4f to +0x56 as one 8-byte timestamp) | Observed |
 | +0x57 | u16 | `0x0180` in every block | Observed; Inferred: the settings array's length in bytes (384 = 192 x 2) |
-| +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code; once one is set, 190 is the loss-of-mains detection and 191 carries the code and a save count, docs/FIELDS.md) | Observed |
+| +0x59 | u16[192] | the settings array; entry *n* is VE.Bus setting ID *n* (see `docs/FIELDS.md`). Entries 190 and 191 are the grid-code / loss-of-mains words (`ff ff ff ff` with no grid code; once one is set, 190 is the loss-of-mains detection and 191 carries a save count and the code plus the version byte of its grid-info entry, §2 and docs/FIELDS.md) | Observed |
 | +0x1d9 | var | assistant area (§5) | Observed |
 | last 4 | u32 | section checksum (§1.1) | Observed |
+
+bolchisb/openveconfig reads +0x2f to +0x37 as one 9-byte record, the unit's VE.Bus system configuration; the fields we name there
+sit inside it.
 
 **Observed.** Slot bytes on Systems A to D: in every file but our early prepared grafts the two blocks differ,
 one being (`00`,`00`) and the other (`86`,`01`). The other systems are tabulated in §3.1.1.
@@ -516,8 +531,13 @@ A `.vms` saved before the units were linked (`split_unconfigured`) lists both un
 
 * section grammar, pointer chain contiguous and ending at EOF, every checksum a plain word sum
 * `BareSettingInfo` constant per firmware; `Mk2vscInfo` `"1.33"` on every file but System I's (`"1.30"`)
+* after the schema records: 276 attribute bytes, a u16 counting the bytes after it, then the grid-info table to the
+  end of the payload; the table's u16 offsets, as many as its count byte, all point inside it (§2)
 * serial at +0x3a (+0x38 on the shorter header), a seven-digit firmware number at +0x1b, `3` at +0x13, `0x0180`
   directly before the settings; firmware 2729560 with bits 24..31 clear on every block of Systems A to D
+* `ff 01 01` or `ff 00 01` at +0x1f; +0x17 one value per unit on every download and export; the byte after the
+  device-version bytes equal to byte 8 of the `BareSettingInfo` header; +0x53 zero on device-form blocks
+  (tests/test_unit_header.py)
 * assistant flag: low nibble `(phases − 1) << 2 | phase master's unit index` on every device download and GUI
   export; high nibble `e`/`f` on format 1.33, `5` on the one 1.30 file; {f4, f5, e4, e5} on Systems A to D
 * a one-block file is the byte prefix of the two-block file up to the second block: the first block's pointer
@@ -528,6 +548,9 @@ A `.vms` saved before the units were linked (`split_unconfigured`) lists both un
 * assistant area shapes as tabulated; free + body = 2816 on non-ESS blocks (4096 on the Quattro); one record per
   block on every ESS download, 704/1152 only on Systems A to D
 * block order not stable; content identical by serial
+* with a grid code set, on every device download and GUI export but those of our byte-grafted installs: 128 and 191
+  carry the same counter, 128's low byte is the code, and 191's low byte is the code plus the first byte of the
+  code's grid-info entry (§2; tests/test_gridcode_words.py)
 * the `.vsc` and `.vms` layouts of §6, on the 18 files of Systems K and L
 
 **Observed on files outside the corpus** (10 files: 6 single-unit, 1 parallel pair, 3 three-phase, two of three units and one of six; four firmware
@@ -540,7 +563,8 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 
 **Inferred**
 
-* +0x17 word encodes hardware revision / batch (tracks the serial date code; firmware is elsewhere)
+* +0x17 identifies the unit (its bytes track the serial's date code; firmware is elsewhere); bolchisb/openveconfig
+  reads it as the VE.Bus long ID
 * +0x35 is the phase served and +0x37 the unit index (§3.1.1); the firmware number is the low 24 bits of the
   word at +0x1b (§3.3, one file)
 * the +0x4f stamp is the file-generation time and not an acceptance gate (tests/test_timestamp_not_a_gate.py)
@@ -549,11 +573,12 @@ families; format 1.30 to 1.33; `tools/validate_dir.py`, aggregate table in docs/
 
 **Unknown**
 
-* the bytes after the schema records in `BareSettingInfo` (2070 in a 4001-byte payload)
-* header bytes +0x1f..+0x34 other than those §3.1 marks Observed (+0x22, +0x26, +0x2f to +0x34)
+* the 276 attribute bytes after the schema records in `BareSettingInfo`, and the grid-info table beyond the
+  version byte of each entry
+* what +0x13, +0x1f to +0x21, +0x28 to +0x2d and +0x2e mean; §3.1 gives bolchisb/openveconfig's readings
 * the 12 constant blob bytes of the upload form and whether they gate an install
 * the ESS record body encoding and the 13-byte ESS trailer
-* settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means; what 191's low byte checks (18 for code 17)
+* settings 129..189, the grid code's parameter block (0xffff unless a named standard is selected, docs/FIELDS.md): what each word means
 * the `00`/`03` unit index pair on the one parallel file; the flag's high nibble `5` on format 1.30 (§3.1.1)
 * the firmware word's high byte (§3.3): meaning, and whether a device accepts a file that carries it
 * schema lengths on firmware outside the families seen: every file so far carries the 192-record schema (`BareSettingInfo` payload 2209 bytes on System I to 4001; the bytes after the records vary in length); a shorter payload is refused as `SectionTooShort` (docs/ERRORS.md). talas9/rvsc-tools reads its 4562-byte single-unit file from a MultiPlus 24/1200 on firmware 2667558 by searching the `BareSettingInfo` header length and treating that section as a master table of which `BareSettingData` covers a window (its rvsc.py `find_alignment`, FORMAT.md section 2); we have not seen that file

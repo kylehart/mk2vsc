@@ -9,14 +9,15 @@ Layout of a device-form block (what VRM's Remote VEConfigure *download* produces
 
     +0x00  "BareSettingData"                       15 bytes, section name
     +0x0f  u32 next-section pointer                (see sections.py)
-    +0x13  u32  = 3                                unknown; constant 3 in every corpus block
-    +0x17  u32  per-unit constant                  bytes +0x18..0x19 track the serial's date code
-                                                   (hardware/production batch, NOT firmware)
+    +0x13  u32  = 3                                constant 3 in every corpus block (bolchisb/openveconfig:
+                                                   the section's version)
+    +0x17  u32  per-unit constant                  one value per unit; bytes +0x18..0x19 track the serial's date
+                                                   code, NOT firmware (openveconfig: the VE.Bus long ID)
     +0x1b  u32  firmware word                      low 24 bits = the seven-digit VE.Bus firmware number
                                                    (2729560 == "v560" in VRM on the corpus); the high byte is
                                                    0 on every corpus block and is reported separately
                                                    (``firmware_word_high_byte``, docs/FORMAT.md 3.3)
-    +0x1f  ...  unknown header bytes
+    +0x1f  ...  header bytes, docs/FORMAT.md 3.1 (tests/test_unit_header.py)
     +0x35  u8   phase byte       00 / 86 on a split-phase pair; 00 / 04 / 08 on three-phase files (L1/L2/L3);
                                  00 on a single unit
     +0x36  u8   assistant flag   high nibble f = no assistant, e = assistant present;
