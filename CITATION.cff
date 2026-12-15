@@ -12,12 +12,18 @@ repository-code: "https://github.com/kylehart/mk2vsc"
 url: "https://kylehart.github.io/mk2vsc/"
 keywords:
   - Victron
+  - Victron Energy
   - VEConfigure
   - VE.Bus
   - MultiPlus
+  - Quattro
+  - inverter/charger
+  - ESS
+  - VRM
   - rvms
   - rvsc
   - file format
+  - open source
 abstract: >-
   A zero-dependency Python library and command-line tool that reads, validates, decodes, diffs,
   edits and qualifies the .rvms configuration files produced by Victron VRM Remote VEConfigure,

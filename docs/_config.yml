@@ -1,5 +1,5 @@
 title: mk2vsc
-description: "Victron VEConfigure .rvms and .rvsc configuration files without VEConfigure: format, checksum, settings table, editor."
+description: "Open-source tool for Victron VEConfigure .rvsc and .rvms configuration files (MultiPlus, Quattro) on macOS, Linux and Windows, without VEConfigure: format, checksum, settings table, editor."
 url: "https://kylehart.github.io"
 baseurl: "/mk2vsc"
 remote_theme: pages-themes/minimal@v0.2.0
