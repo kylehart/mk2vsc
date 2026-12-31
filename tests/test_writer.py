@@ -8,6 +8,8 @@ from mk2vsc.writer import set_settings, WriteRefused
 from mk2vsc.fields import GRID_CODE_LOCKED, EDITABLE, BY_NAME
 from mk2vsc.assistant import GRID_CODE_WORDS
 from mk2vsc.diff import diff_bytes
+from mk2vsc.align import check, MAX_OUT_OF_RANGE
+from mk2vsc.schema import schema_of
 
 BARE = "system_a/system_a_2026-07-20_download_bare_deviceform_1.rvms"
 ESS = "system_a/system_a_2026-08-13_download_ess_deviceform_1.rvms"
@@ -258,3 +260,55 @@ def test_grid_code_lock_covers_the_assistant_words_and_is_not_editable():
     assert set(GRID_CODE_WORDS) <= GRID_CODE_LOCKED
     assert GRID_CODE_LOCKED == {81, 128, 190, 191} | set(range(129, 190))
     assert not any(BY_NAME[n].id in GRID_CODE_LOCKED for n in EDITABLE)
+
+
+def _with_out_of_range(data, changes):
+    """``data`` with settings written past their schema maximum by the writer itself, checksums valid."""
+    out, _ = set_settings(data, changes, allow_out_of_range=True)
+    return out
+
+
+def test_one_setting_outside_its_range_is_a_finding_and_other_fields_stay_editable(good_files):
+    """Issue #46: setting 58 at raw 7100 against a maximum of 7000, at the expected offset."""
+    data = _with_out_of_range(good_files[BARE], [(None, "vs_return", 71.0)])
+    f = RvmsFile.parse(data)
+    schema = schema_of(f)
+    units = units_by_serial(f)
+    for u in units.values():
+        al = check(u, schema)
+        assert u.setting(58) == 7100 and schema[58].max == 7000
+        assert al.ok and al.out_of_range == (58,)
+        assert al.summary.endswith(f"{al.total - 1}/{al.total} in range; out of range: 58)")
+
+    out, edits = set_settings(data, [(None, "float_V", 54.2)])
+    d = diff_bytes(data, out)
+    for u in d.units:
+        assert {s["id"] for s in u.settings} == {3}
+        assert u.header == [] and u.assistant == 0 and len(u.bookkeeping) == 4
+    assert [u.setting(58) for u in units_by_serial(RvmsFile.parse(out)).values()] == [7100] * len(units)
+
+
+def test_more_settings_outside_their_ranges_than_tolerated_are_refused(good_files):
+    changes = [(None, "vs_return", 71.0), (None, "vs_entry", 71.0)]
+    assert len(changes) == MAX_OUT_OF_RANGE + 1
+    data = _with_out_of_range(good_files[BARE], changes)
+    f = RvmsFile.parse(data)
+    for u in units_by_serial(f).values():
+        al = check(u, schema_of(f))
+        assert al.best == al.expected and not al.ok
+        assert al.summary.startswith("ALIGNMENT SUSPECT")
+    with pytest.raises(WriteRefused, match="does not sit where the layout model expects"):
+        set_settings(data, [(None, "float_V", 54.2)])
+
+
+def test_a_shifted_settings_array_is_refused_by_the_writer(good_files):
+    f = RvmsFile.parse(good_files[BARE])
+    u = next(iter(units_by_serial(f).values()))
+    idx = f.sections.index(u.section)
+    payloads = [s.payload for s in f.sections]
+    pl = bytearray(payloads[idx])
+    o = u.settings_offset - (len(u.section.name) + 4)
+    pl[o:o + 380] = pl[o + 2:o + 380] + pl[o:o + 2]
+    payloads[idx] = bytes(pl)
+    with pytest.raises(WriteRefused, match="does not sit where the layout model expects"):
+        set_settings(f.rebuild(payloads).to_bytes(), [(None, "float_V", 54.2)])

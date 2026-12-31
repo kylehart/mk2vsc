@@ -354,7 +354,7 @@ On the corpus nothing changes (the high byte is 0 on every corpus block; tests/t
 Systems A to D). **Unknown.** What the byte
 means; whether it is the "firmware subversion number" that the GX-side `mk2vsc -L` prints (venus-platform
 parses that line); whether a device accepts the file as saved. The same file also has setting 85 at 0xffff,
-above its schema maximum of 65534, which is why `census` reports ALIGNMENT SUSPECT on it: that is a value
+above its schema maximum of 65534, which `census` lists as out of range on the alignment line: that is a value
 outside its range at the expected offset, not a shifted array, and is independent of the firmware word.
 
 **Observed** on 4 of the 10 outside files (single units on old-microcontroller firmware, 19xx/20xx numbers):

@@ -230,7 +230,7 @@ tool with it.
   Quattro split-phase pair; 230 V and 120 V; format 1.30 and 1.33). Files from other systems that we may not publish (single
   units, a parallel pair, three-phase systems of three and six units; firmware families 19, 20, 26 and 27;
   format versions 1.30 to 1.33; 12 V and 48 V; 120 V and 230 V) parse, validate and round-trip with the same
-  code, and align on all but one (a value outside its schema range); the aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.
+  code. All align; one holds a value outside its schema range, which `census` names. The aggregate table is in docs/QA.md and the per-topology byte patterns in docs/FORMAT.md.
   No live upload of an edited single-unit or three-phase file has been made.
 * Read only: VEConfigure's local `.vsc` save and VE.Bus System Configurator's `.vms` (`mk2vsc show`,
   `validate`, `census`; docs/FORMAT.md 6), checked on one 12 V MultiPlus and the System Configurator's demo

@@ -413,16 +413,16 @@ def test_validate_dir_phase_model_requires_a_contiguous_unique_index_set(tmp_pat
 def test_validate_dir_strict_makes_a_value_finding_set_the_exit_status(tmp_path, capsys):
     """Alignment is a finding about a value, not the format model, so on its own it is reported without
     failing the run; --strict is the CI caller's switch. (A file mutated far enough to misalign also makes
-    `diagnose` report `misaligned`, so this uses the one real file in the QA set that aligns badly on its
-    own terms: here that state is simulated by scoring the checks directly.)"""
+    `diagnose` report `misaligned`, so this takes the state of a real upload-form file
+    with a value finding: here that state is simulated by scoring the checks directly.)"""
     vd = _vd_module()
     f = RvmsFile.parse(_read(THREE))                   # a file whose other checks all pass
     payloads = []
     for s_ in f.sections:
         p_ = bytearray(s_.payload)
         if s_.is_unit:
-            off = 0x59 - PREFIX_LEN + 2 * 2           # setting 2 (absorption), well outside its schema range
-            p_[off: off + 2] = (65535).to_bytes(2, "little")
+            off = 0x59 - PREFIX_LEN + 2 * 2           # settings 2 and 3 (absorption, float), well outside their
+            p_[off: off + 4] = (65535).to_bytes(2, "little") * 2      # ranges: one more than alignment tolerates
         payloads.append(bytes(p_))
     d = tmp_path / "al"
     d.mkdir()
