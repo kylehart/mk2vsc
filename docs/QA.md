@@ -83,9 +83,11 @@ full firmware number, and through the whole test suite with `MK2VSC_EXTRA_FIXTUR
 publicly by their owners on the Victron Community, used here for testing only. "phase_model" is the
 per-slot byte pattern in docs/FORMAT.md 3.1.1 (not scored on two-unit files); "records_imply_assistant_flag"
 is the one direction of the flag/area relation that holds on our corpus (a block carrying assistant records
-always has flag high nibble `e`; the converse is false); the one alignment failure is a
-GUI-saved three-unit file with setting 85 at 0xffff, above its schema maximum (docs/FORMAT.md 3.3), reported
-by `census` as ALIGNMENT SUSPECT and by `diagnose` as `upload_form`.
+always has flag high nibble `e`; the converse is false). The one alignment failure in the table is a
+GUI-saved three-unit file with setting 85 at 0xffff, above its schema maximum (docs/FORMAT.md 3.3). The run
+predates the tolerance of one out-of-range setting (`mk2vsc.align.MAX_OUT_OF_RANGE`), under which such a
+setting is listed on an `alignment OK` line; the table has not been regenerated, since the files are not in
+the repository.
 
 Run on 2026-09-11 (`python tools/validate_dir.py <dir> --markdown`):
 

@@ -298,6 +298,7 @@ def settings_table(fields: Dict[int, Field], units, notes: Dict[Tuple[str, int],
                      f"shown is unverified and the writer will not edit it: {', '.join(mismatched)}")
     if schema is not None:
         lines.append("  Self-checks: 'alignment' = do the values fall inside the ranges the file's own schema declares "
-                     "(if not, do not trust the numbers); 'at minimum/maximum of allowed range' = a physical setting "
+                     "(if the line says SUSPECT, do not trust the numbers; a setting it lists as out of range is a finding about "
+                     "that value); 'at minimum/maximum of allowed range' = a physical setting "
                      "typed as the extreme value VEConfigure accepts, which is not the default.")
     return lines

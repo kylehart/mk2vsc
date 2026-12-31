@@ -16,8 +16,8 @@ the word's high byte is set, and whether the schema header's firmware number dif
 
 Exit status 1 when parse, checksums, round trip, layout, schema, the flag nibble or the phase model fail on any
 file.  An alignment or census failure is a finding about a VALUE in the file (census names the setting), not a
-failure of the format model, so by default it is reported in the table without setting the exit status -- one
-real file in the set we hold carries a setting above its schema maximum and is otherwise sound.  Pass
+failure of the format model, so by default it is reported in the table without setting the exit status.  A
+single setting outside its range at the expected offset passes alignment (mk2vsc.align.MAX_OUT_OF_RANGE).  Pass
 ``--strict`` to make any failed check set the exit status, which is what a CI caller wants.
 """
 import collections
@@ -165,7 +165,7 @@ def main(argv=None) -> int:
     failed = any(r[c] is False for r in results for c in CHECKS if c not in lenient)
     align_fail = sum(r["alignment"] is False for r in results)
     if align_fail:
-        print(f"\nnote: alignment failed on {align_fail} file(s): a value outside its schema range; `mk2vsc census` on that file names the setting"
+        print(f"\nnote: alignment failed on {align_fail} file(s): the settings array is misplaced or too many values are outside their schema ranges; `mk2vsc census` shows the alignment line"
               + ("" if strict else "; --strict makes that set the exit status"))
     return 1 if failed else 0
 
